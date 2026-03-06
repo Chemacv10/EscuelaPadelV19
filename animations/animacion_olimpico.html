@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>El Olímpico — 6 jugadores</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#08080f; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; font-family:'VT323',monospace; color:#ddd; }
+  h1 { font-family:'Press Start 2P',monospace; font-size:13px; color:#ffd700; text-align:center; margin-bottom:4px; text-shadow:0 0 18px rgba(255,215,0,0.5); }
+  .sub { font-size:17px; color:#666; margin-bottom:14px; text-align:center; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { display:block; border:2px solid #222; }
+  .panel { width:230px; display:flex; flex-direction:column; gap:10px; }
+  .scoreboard { background:#0d0d1a; border:2px solid #ffd700; padding:10px; text-align:center; }
+  .scoreboard .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; opacity:0.6; display:block; margin-bottom:6px; }
+  .score-row { display:flex; justify-content:space-around; align-items:center; }
+  .score-team { flex:1; }
+  .score-name { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; display:block; margin-bottom:4px; }
+  .score-val { font-family:'Press Start 2P',monospace; font-size:26px; color:#fff; display:block; }
+  .score-sep { font-family:'Press Start 2P',monospace; font-size:16px; color:#444; }
+  .action-box { background:#0d0d1a; border:2px solid #4af; padding:10px; font-size:17px; color:#4af; min-height:90px; line-height:1.5; }
+  .action-box .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; opacity:0.6; display:block; margin-bottom:4px; }
+  .rules { background:#0d0d1a; border:2px solid #333; padding:10px; font-size:15px; color:#888; line-height:1.65; }
+  .rules .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#555; display:block; margin-bottom:6px; }
+  .rules strong { color:#ffd700; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { font-family:'Press Start 2P',monospace; font-size:8px; padding:7px 12px; border:2px solid; background:transparent; cursor:pointer; }
+  .btn-play  { border-color:#ffd700; color:#ffd700; } .btn-play:hover  { background:#ffd700; color:#000; }
+  .btn-reset { border-color:#666;    color:#666; }    .btn-reset:hover { background:#666; color:#000; }
+  .btn-spd   { border-color:#4af;    color:#4af; }    .btn-spd:hover   { background:#4af; color:#000; }
+  .progress-bar { height:4px; background:#1a1a2a; border:1px solid #333; margin-top:2px; }
+  .progress-fill { height:100%; background:#ffd700; width:0%; }
+  .countdown { font-family:'Press Start 2P',monospace; font-size:28px; color:#ff4757; text-align:center; text-shadow:0 0 20px #ff4757; min-height:40px; margin-top:4px; }
+</style>
+</head>
+<body>
+<h1>EL OLÍMPICO</h1>
+<p class="sub">6 jugadores · parejas · versión A</p>
+
+<div class="wrap">
+  <div>
+    <canvas id="c" width="260" height="520"></canvas>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    <div class="countdown" id="cd"></div>
+    <div class="controls" style="margin-top:6px;">
+      <button class="btn btn-play"  id="btnPlay">▶ PLAY</button>
+      <button class="btn btn-spd"   id="btnSpd">1×</button>
+      <button class="btn btn-reset" id="btnReset">↺</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scoreboard">
+      <span class="lbl">// PARTIDO</span>
+      <div class="score-row">
+        <div class="score-team"><span class="score-name" id="nameRey">REYES 👑</span><span class="score-val" id="scoreRey">0</span></div>
+        <span class="score-sep">—</span>
+        <div class="score-team"><span class="score-name" id="nameAsp">ASPIR. ⚡</span><span class="score-val" id="scoreAsp">0</span></div>
+      </div>
+    </div>
+    <div class="scoreboard" style="border-color:#f39c12;">
+      <span class="lbl" style="color:#f39c12;">// PARTIDOS GANADOS DE REY 🏆</span>
+      <div class="score-row" style="font-size:13px;">
+        <div class="score-team"><span class="score-name" style="color:#ffd700;">A 👑</span><span class="score-val" id="olimpA" style="font-size:18px;">0</span></div>
+        <div class="score-team"><span class="score-name" style="color:#4af;">B 👑</span><span class="score-val" id="olimpB" style="font-size:18px;">0</span></div>
+        <div class="score-team"><span class="score-name" style="color:#ff6b9d;">C 👑</span><span class="score-val" id="olimpC" style="font-size:18px;">0</span></div>
+      </div>
+    </div>
+    <div class="action-box">
+      <span class="lbl">// ACCIÓN</span>
+      <span id="txt">Pulsa PLAY para ver la animación</span>
+    </div>
+    <div class="rules">
+      <span class="lbl">// REGLAS</span>
+      <p>👑 <strong>Reyes</strong> defienden su lado</p>
+      <p>⚡ <strong>Aspirantes</strong> intentan destronarles</p>
+      <p>🎯 A <strong>2 puntos</strong> o ganador directo</p>
+      <p>🏆 Al ganar: <strong>cuenta atrás 4 seg</strong> · globo corto al centro</p>
+      <p>✨ <strong>Directo</strong>: otro cambio inmediato</p>
+      <p>📊 Solo cuenta ganar <strong>siendo rey</strong> · gana quien más <strong>partidos</strong> gane de rey</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('c'), cx=cv.getContext('2d');
+const W=260, H=520, PX=14, PY=10;
+const CW=W-PX*2, CH=480;
+const MX=PX+CW/2, MY=PY+CH/2;
+const SD=CH*0.35;
+// Puerta: lado derecho (X = PX+CW)
+const DOOR_X = PX+CW;
+
+// Posiciones en pista — todos en el fondo inicialmente
+// Reyes (A): fondo arriba
+const AY_BASE = PY+38;
+const A1_X = MX-CW*0.18, A2_X = MX+CW*0.18;
+// Aspirantes (B): fondo abajo
+const BY_BASE = PY+CH-38;
+const B1_X = MX-CW*0.18, B2_X = MX+CW*0.18;
+// Esperando (C): fuera, junto a puerta lado B
+const CY_WAIT = PY+CH-38;
+const C1_X = PX+CW+18, C2_X = PX+CW+36;
+
+// Monitor: fondo lado reyes, centro
+const MON_X = MX, MON_Y = PY+14;
+
+const C_={
+  court:'#1a5c38', line:'#fff', net:'#bbb',
+  A:'#ffd700',   // reyes — dorado
+  B:'#4af',      // aspirantes — azul
+  Cc:'#ff6b9d',  // esperando — rosa
+  ball:'#fff9c4', lob:'#90ee90', fail:'#ff4757',
+};
+
+let parts=[];
+function sparks(x,y,col,n=8,sp=2){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*.5,s=sp+Math.random()*sp;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col,life:1,r:2+Math.random()*3,star:false});
+  }
+}
+function starburst(x,y,col,n=14){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i,s=2+Math.random()*4;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col,life:1,r:3+Math.random()*5,star:true});
+  }
+}
+function tickP(){parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.06;p.life-=.014;return p.life>0;});}
+
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t));
+const ease=t=>t<.5?2*t*t:-1+(4-2*t)*t;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+
+// Jugadores: {label, color, x, y, flash, vis}
+let pA1,pA2,pB1,pB2,pC1,pC2, ball, cdText;
+let scoredThisStep=false;
+let match={rey:0,asp:0};   // marcador partido actual
+let olimp={A:0,B:0,C:0};   // victorias olímpicas por equipo
+
+function mkP(label,color,x,y){ return {label,color,x,y,flash:0,vis:true,crown:false}; }
+
+function initState(){
+  pA1=mkP('A1',C_.A, A1_X, AY_BASE); pA1.crown=true;
+  pA2=mkP('A2',C_.A, A2_X, AY_BASE); pA2.crown=true;
+  pB1=mkP('B1',C_.B, B1_X, BY_BASE);
+  pB2=mkP('B2',C_.B, B2_X, BY_BASE);
+  pC1=mkP('C1',C_.Cc,C1_X,CY_WAIT);
+  pC2=mkP('C2',C_.Cc,C2_X,CY_WAIT);
+  ball={x:MON_X,y:MON_Y+20,vis:false,color:C_.ball,r:5,lob:false};
+  cdText=''; parts=[];
+  match={rey:0,asp:0};
+  olimp={A:0,B:0,C:0};
+  updateMatchUI(); updateOlimpUI();
+  document.getElementById('cd').textContent='';
+}
+initState();
+
+function updateMatchUI(){
+  document.getElementById('scoreRey').textContent=match.rey;
+  document.getElementById('scoreAsp').textContent=match.asp;
+}
+function updateOlimpUI(){
+  document.getElementById('olimpA').textContent=olimp.A;
+  document.getElementById('olimpB').textContent=olimp.B;
+  document.getElementById('olimpC').textContent=olimp.C;
+}
+function resetMatch(reyLabel, aspLabel){
+  match={rey:0,asp:0};
+  document.getElementById('nameRey').textContent=(reyLabel||'REYES')+' 👑';
+  document.getElementById('nameAsp').textContent=(aspLabel||'ASPIR.')+' ⚡';
+  updateMatchUI();
+}
+function addRey(reyEquipo){
+  if(scoredThisStep)return; scoredThisStep=true;
+  match.rey++; updateMatchUI();
+  if(match.rey>=2 && reyEquipo){ olimp[reyEquipo]++; updateOlimpUI(); }
+}
+function addAsp(){
+  if(scoredThisStep)return; scoredThisStep=true;
+  match.asp++; updateMatchUI();
+}
+
+function setCD(txt){ document.getElementById('cd').textContent=txt; }
+
+// ── SECUENCIA ──
+// PARTIDO 1: B gana (0-2) — aspirantes destronan reyes
+//   P1.1: monitor→B1→A2→B2 falla (0-1 B)
+//   P1.2: monitor→B2→A2→B1→A2→B2 falla (0-2 B) — ganan aspirantes → OLÍMPICO
+//   Cuenta atrás → cruce → C entran → globo corto → B2 directo → DIRECTO
+//   Otra cuenta atrás → A entran como nuevos aspirantes
+// PARTIDO 2: A (nuevos aspirantes) gana
+//   P2.1: monitor→A1→B1(nuevo rey) punto (1-0)  — wait, B son nuevos reyes
+//   P2.2: monitor→A1→B1→A1 punto (2-0) — ganan aspirantes → OLÍMPICO
+//   Cuenta atrás → cruce → todos al fondo → fin
+
+const SEQ=[
+
+  // ── PRESENTACIÓN ──
+  {dur:70, txt:'Reyes A 👑 al fondo · Aspirantes B ⚡ enfrente · C esperan en la puerta',
+   fn(p){ ball.vis=false; setCD('');
+     pA1.x=A1_X; pA1.y=AY_BASE; pA2.x=A2_X; pA2.y=AY_BASE;
+     pB1.x=B1_X; pB1.y=BY_BASE; pB2.x=B2_X; pB2.y=BY_BASE;
+     pC1.x=C1_X; pC1.y=CY_WAIT; pC2.x=C2_X; pC2.y=CY_WAIT;
+     [pA1,pA2,pB1,pB2,pC1,pC2].forEach(p=>{ p.flash=0; p.vis=true; });
+     pA1.crown=pA2.crown=true; pB1.crown=pB2.crown=pC1.crown=pC2.crown=false;
+   }},
+
+  // ══ PARTIDO 1: A (reyes) ganan · B pierden y salen · C entran ══
+  {dur:25, txt:'— PARTIDO 1 — monitor pone bola a B1',
+   fn(p){ ball.vis=false; setCD(''); resetMatch('A','B'); }},
+
+  {dur:70, txt:'Monitor → B1 · B1 pasa a A2',
+   fn(p){
+     ball.vis=true; ball.color=C_.ball; ball.lob=false;
+     ball.x=lerp(MON_X, B1_X, ease(p));
+     ball.y=lerp(MON_Y+20, BY_BASE, ease(p));
+   }},
+  {dur:65, txt:'A2 devuelve a B2',
+   fn(p){
+     ball.x=lerp(B1_X, A2_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+   }},
+  {dur:60, txt:'B2 falla ❌ — 1-0 reyes A',
+   fn(p){
+     ball.color=p>.8?C_.fail:C_.ball;
+     ball.x=lerp(A2_X, B2_X, ease(p));
+     ball.y=lerp(AY_BASE, BY_BASE, ease(p));
+     pB2.flash=p>.8?2:0;
+     if(p>.95) ball.vis=false;
+     if(p>.82&&p<.88){ sparks(B2_X,BY_BASE,C_.fail,8,2); addRey('A'); }
+   }},
+
+  {dur:25, txt:'1-0 reyes A · monitor pone bola a B2',
+   fn(p){ ball.vis=false; pB2.flash=0; }},
+
+  // Monitor → B2 · B2 → A2 · A2 → B1 · B1 → A2 · A2 → B2 · B2 falla
+  {dur:65, txt:'Monitor → B2',
+   fn(p){
+     ball.vis=true; ball.color=C_.ball;
+     ball.x=lerp(MON_X, B2_X, ease(p));
+     ball.y=lerp(MON_Y+20, BY_BASE, ease(p));
+   }},
+  {dur:65, txt:'B2 pasa a A2',
+   fn(p){
+     ball.x=lerp(B2_X, A2_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+   }},
+  {dur:65, txt:'A2 devuelve a B1',
+   fn(p){
+     ball.x=lerp(A2_X, B1_X, ease(p));
+     ball.y=lerp(AY_BASE, BY_BASE, ease(p));
+   }},
+  {dur:65, txt:'B1 pasa a A2',
+   fn(p){
+     ball.x=lerp(B1_X, A2_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+   }},
+  {dur:75, txt:'A2 devuelve a B2 — ¡B2 falla! ❌ · ¡2-0 reyes A ganan el partido! 👑',
+   fn(p){
+     ball.color=p>.8?C_.fail:C_.ball;
+     ball.x=lerp(A2_X, B2_X, ease(p));
+     ball.y=lerp(AY_BASE, BY_BASE, ease(p));
+     pB2.flash=p>.8?2:0;
+     if(p>.95) ball.vis=false;
+     if(p>.82&&p<.88){ sparks(B2_X,BY_BASE,C_.fail,8,2); addRey('A'); }
+   }},
+
+  // B salen · C entran tranquilamente
+  {dur:75, txt:'Reyes A ganan 👑 — B salen · C entran por la puerta tranquilamente',
+   fn(p){
+     ball.vis=false; pB2.flash=0; setCD('');
+     pB1.x=lerp(B1_X, C1_X, ease(p)); pB1.y=lerp(BY_BASE, CY_WAIT-20, ease(p));
+     pB2.x=lerp(B2_X, C2_X, ease(p)); pB2.y=lerp(BY_BASE, CY_WAIT,    ease(p));
+     pC1.x=lerp(C1_X, B1_X, ease(p)); pC1.y=lerp(CY_WAIT, BY_BASE, ease(p));
+     pC2.x=lerp(C2_X, B2_X, ease(p)); pC2.y=lerp(CY_WAIT, BY_BASE, ease(p));
+   }},
+
+  // ══ PARTIDO 2: C destronan a A ══
+  {dur:30, txt:'— PARTIDO 2 — C son nuevos aspirantes ⚡ · A siguen de reyes 👑',
+   fn(p){
+     setCD(''); resetMatch('A','C');
+     pA1.x=A1_X; pA1.y=AY_BASE; pA1.crown=true;
+     pA2.x=A2_X; pA2.y=AY_BASE; pA2.crown=true;
+     pC1.x=B1_X; pC1.y=BY_BASE; pC1.crown=false;
+     pC2.x=B2_X; pC2.y=BY_BASE; pC2.crown=false;
+     pB1.x=C1_X; pB1.y=CY_WAIT-20;
+     pB2.x=C2_X; pB2.y=CY_WAIT;
+     ball.vis=false;
+   }},
+
+  {dur:65, txt:'Monitor → C1 · C1 pasa a A1',
+   fn(p){
+     ball.vis=true; ball.color=C_.ball;
+     ball.x=lerp(MON_X, B1_X, ease(p));
+     ball.y=lerp(MON_Y+20, BY_BASE, ease(p));
+   }},
+  {dur:65, txt:'A1 devuelve · C1 remata — punto aspirantes C ⭐ (0-1)',
+   fn(p){
+     ball.color=p>.8?C_.fail:C_.ball;
+     ball.x=lerp(B1_X, A1_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+     pA1.flash=p>.8?2:0;
+     if(p>.95) ball.vis=false;
+     if(p>.82&&p<.88){ sparks(A1_X,AY_BASE,C_.fail,8,2); addAsp(); }
+   }},
+
+  {dur:25, txt:'0-1 · monitor pone bola a C2',
+   fn(p){ ball.vis=false; pA1.flash=0; }},
+
+  {dur:65, txt:'Monitor → C2',
+   fn(p){
+     ball.vis=true; ball.color=C_.ball;
+     ball.x=lerp(MON_X, B2_X, ease(p));
+     ball.y=lerp(MON_Y+20, BY_BASE, ease(p));
+   }},
+  {dur:65, txt:'C2 pasa a A1',
+   fn(p){
+     ball.x=lerp(B2_X, A1_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+   }},
+  {dur:65, txt:'A1 devuelve a C2',
+   fn(p){
+     ball.x=lerp(A1_X, B2_X, ease(p));
+     ball.y=lerp(AY_BASE, BY_BASE, ease(p));
+   }},
+  {dur:60, txt:'C2 pasa a A2 — ¡A2 falla! ❌ ¡¡OLÍMPICO!! 🏆',
+   fn(p){
+     ball.color=p>.8?C_.fail:C_.ball;
+     ball.x=lerp(B2_X, A2_X, ease(p));
+     ball.y=lerp(BY_BASE, AY_BASE, ease(p));
+     pA2.flash=p>.8?2:0;
+     if(p>.95) ball.vis=false;
+     if(p>.82&&p<.88){ sparks(A2_X,AY_BASE,C_.fail,8,2); starburst(MX,PY+CH*0.3,'#ffd700',14); addAsp(); }
+   }},
+
+  // ══ CUENTA ATRÁS + CRUCE: A salen, C saltan la red, B entran por la puerta ══
+  {dur:28, txt:'¡¡OLÍMPICO!! — cuenta atrás 4 segundos', fn(p){ pA1.flash=0; setCD('4'); ball.vis=false; }},
+  {dur:28, txt:'¡Salen los reyes A!',       fn(p){ setCD('3'); }},
+  {dur:28, txt:'¡Vienen los aspirantes C!', fn(p){ setCD('2'); }},
+  {dur:28, txt:'¡Cruzan!',                  fn(p){ setCD('1'); }},
+
+  {dur:90, txt:'🔄 C saltan la red como nuevos reyes 👑 · B entran por la puerta ⚡',
+   fn(p){
+     setCD(''); ball.vis=false;
+     pA2.flash=0;
+     // A (reyes) salen hacia la puerta
+     pA1.x=lerp(A1_X, C1_X, ease(p)); pA1.y=lerp(AY_BASE, CY_WAIT-20, ease(p)); pA1.crown=false;
+     pA2.x=lerp(A2_X, C2_X, ease(p)); pA2.y=lerp(AY_BASE, CY_WAIT,    ease(p)); pA2.crown=false;
+     // C saltan la red — nuevos reyes
+     pC1.x=lerp(B1_X, A1_X, ease(p)); pC1.y=lerp(BY_BASE, AY_BASE, ease(p));
+     pC2.x=lerp(B2_X, A2_X, ease(p)); pC2.y=lerp(BY_BASE, AY_BASE, ease(p));
+     if(p>.5){ pC1.crown=pC2.crown=true; }
+     // B entran por la puerta como aspirantes — B1 cerca del centro donde cae el globo
+     pB1.x=lerp(C1_X, MX-10, ease(p)); pB1.y=lerp(CY_WAIT-20, BY_BASE+20, ease(p));
+     pB2.x=lerp(C2_X, B2_X,  ease(p)); pB2.y=lerp(CY_WAIT,    BY_BASE,    ease(p));
+   }},
+
+  // ══ GLOBO CORTO AL CENTRO ══
+  {dur:100, txt:'Monitor lanza globo corto — la bola cae justo pasada la red 🎾',
+   fn(p){
+     setCD('');
+     pC1.x=A1_X; pC1.y=AY_BASE; pC1.crown=true;
+     pC2.x=A2_X; pC2.y=AY_BASE; pC2.crown=true;
+     pA1.x=C1_X; pA1.y=CY_WAIT-20;
+     pA2.x=C2_X; pA2.y=CY_WAIT;
+     pB2.x=B2_X; pB2.y=BY_BASE; pB2.crown=false;
+     // B1 se acerca al centro corriendo a por el globo
+     pB1.x=lerp(MX-10, MX, ease(p)); pB1.y=lerp(BY_BASE+20, MY+30, ease(p)); pB1.crown=false;
+     // Globo: arco lento desde monitor, cae un poco pasada la red (MY+25)
+     ball.vis=true; ball.lob=true; ball.color=C_.lob;
+     const dest_y = MY+25;
+     const arc = Math.sin(p*Math.PI)*50;
+     ball.x=lerp(MON_X, MX, ease(p));
+     ball.y=lerp(MON_Y+20, dest_y, ease(p))-arc;
+     ball.r=5+Math.sin(p*Math.PI)*2;
+   }},
+
+  // B1 remata directo
+  {dur:70, txt:'¡B1 remata de directo! ⚡ — ¡¡DIRECTO!! 🔥',
+   fn(p){
+     ball.lob=false; ball.color=C_.ball;
+     ball.x=lerp(MX, A2_X+10, ease(p));
+     ball.y=lerp(MY+25, AY_BASE+12, ease(p));
+     if(p>.9) ball.vis=false;
+     if(p>.82&&p<.88){
+       starburst(MX, AY_BASE-30, '#ffd700', 16);
+       addAsp();
+     }
+   }},
+
+  // Segunda cuenta atrás: C salen, B saltan la red, A entran por la puerta
+  {dur:25, txt:'¡¡DIRECTO!! — otro cambio · cuenta atrás', fn(p){ pC2.flash=0; setCD('4'); ball.vis=false; }},
+  {dur:25, txt:'¡Salen los reyes C!',       fn(p){ setCD('3'); }},
+  {dur:25, txt:'¡Vienen los aspirantes B!', fn(p){ setCD('2'); }},
+  {dur:25, txt:'¡Cruzan!',                  fn(p){ setCD('1'); }},
+
+  {dur:90, txt:'🔄 B saltan la red como nuevos reyes 👑 · A entran por la puerta ⚡',
+   fn(p){
+     setCD(''); ball.vis=false;
+     pC1.x=lerp(A1_X, C1_X, ease(p)); pC1.y=lerp(AY_BASE, CY_WAIT-20, ease(p)); pC1.crown=false;
+     pC2.x=lerp(A2_X, C2_X, ease(p)); pC2.y=lerp(AY_BASE, CY_WAIT,    ease(p)); pC2.crown=false;
+     pB1.x=lerp(B1_X, A1_X, ease(p)); pB1.y=lerp(BY_BASE, AY_BASE, ease(p));
+     pB2.x=lerp(B2_X, A2_X, ease(p)); pB2.y=lerp(BY_BASE, AY_BASE, ease(p));
+     if(p>.5){ pB1.crown=pB2.crown=true; }
+     pA1.x=lerp(C1_X, B1_X, ease(p)); pA1.y=lerp(CY_WAIT-20, BY_BASE, ease(p));
+     pA2.x=lerp(C2_X, B2_X, ease(p)); pA2.y=lerp(CY_WAIT,    BY_BASE, ease(p));
+   }},
+
+  {dur:70, txt:'B son los nuevos reyes 👑 · A aspiran · C esperan — seguimos',
+   fn(p){
+     setCD(''); ball.vis=false;
+     pA2.flash=0; resetMatch('B','A');
+     pB1.x=A1_X; pB1.y=AY_BASE; pB1.crown=true;
+     pB2.x=A2_X; pB2.y=AY_BASE; pB2.crown=true;
+     pA1.x=B1_X; pA1.y=BY_BASE; pA1.crown=false;
+     pA2.x=B2_X; pA2.y=BY_BASE; pA2.crown=false;
+   }},
+
+  // ══ GLOBO CORTO — A1 lo recibe, juegan, punto, los 4 al fondo ══
+  {dur:100, txt:'Monitor lanza globo corto — A1 corre a por él 🎾',
+   fn(p){
+     setCD('');
+     pA1.x=lerp(B1_X, MX, ease(p)); pA1.y=lerp(BY_BASE, MY+30, ease(p));
+     ball.vis=true; ball.lob=true; ball.color=C_.lob;
+     const arc=Math.sin(p*Math.PI)*50;
+     ball.x=lerp(MON_X, MX, ease(p));
+     ball.y=lerp(MON_Y+20, MY+25, ease(p))-arc;
+     ball.r=5+Math.sin(p*Math.PI)*2;
+   }},
+
+  {dur:65, txt:'A1 golpea — pasa a B1',
+   fn(p){
+     ball.lob=false; ball.color=C_.ball;
+     ball.x=lerp(MX, A1_X, ease(p));
+     ball.y=lerp(MY+25, AY_BASE, ease(p));
+     pA1.x=MX; pA1.y=MY+30;
+   }},
+  {dur:75, txt:'B1 devuelve a A2 — ¡A2 falla! ❌ · punto reyes B 👑',
+   fn(p){
+     ball.color=p>.8?C_.fail:C_.ball;
+     ball.x=lerp(A1_X, B2_X, ease(p));
+     ball.y=lerp(AY_BASE, BY_BASE, ease(p));
+     pB2.flash=p>.8?2:0;
+     if(p>.95) ball.vis=false;
+     if(p>.82&&p<.88){ sparks(B2_X,BY_BASE,C_.fail,8,2); addRey('B'); }
+   }},
+
+  {dur:90, txt:'Los 4 se colocan al fondo — listos para el segundo punto 🏆',
+   fn(p){
+     ball.vis=false; pB2.flash=0;
+     pB1.x=A1_X; pB1.y=AY_BASE; pB1.crown=true;
+     pB2.x=A2_X; pB2.y=AY_BASE; pB2.crown=true;
+     pA1.x=B1_X; pA1.y=BY_BASE; pA1.crown=false;
+     pA2.x=B2_X; pA2.y=BY_BASE; pA2.crown=false;
+   }},
+
+  {dur:50, txt:'¡Solo cuentan los partidos ganados siendo rey! 👑',
+   fn(p){ ball.vis=false; }},
+];
+
+const TOTAL=SEQ.reduce((s,st)=>s+st.dur,0);
+let playing=false,frame=0,spd=1,rafId=null;
+const speeds=[1,2,3]; let spdIdx=0;
+
+function currentStep(){
+  let acc=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(frame<acc+SEQ[i].dur) return {step:SEQ[i], p:(frame-acc)/SEQ[i].dur, isNew:(frame-acc)===0};
+    acc+=SEQ[i].dur;
+  }
+  return null;
+}
+
+function tick(){
+  if(!playing)return;
+  for(let s=0;s<spd;s++){
+    const cur=currentStep();
+    if(!cur){playing=false;document.getElementById('btnPlay').textContent='↺ REPLAY';draw();return;}
+    if(cur.isNew) scoredThisStep=false;
+    cur.step.fn(cur.p);
+    document.getElementById('txt').textContent=cur.step.txt;
+    document.getElementById('prog').style.width=(frame/TOTAL*100)+'%';
+    tickP(); frame++;
+  }
+  draw();
+  rafId=requestAnimationFrame(tick);
+}
+
+function draw(){
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle=C_.court; cx.fillRect(PX,PY,CW,CH);
+  cx.fillStyle='rgba(255,215,0,0.05)'; cx.fillRect(PX,PY,CW,CH/2);
+  cx.fillStyle='rgba(74,170,255,0.05)'; cx.fillRect(PX,PY+CH/2,CW,CH/2);
+
+  cx.strokeStyle=C_.line; cx.lineWidth=1.5;
+  cx.strokeRect(PX,PY,CW,CH);
+  [[MX,PY,MX,PY+CH],[PX,MY-SD,PX+CW,MY-SD],[PX,MY+SD,PX+CW,MY+SD]].forEach(([x1,y1,x2,y2])=>{
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  });
+  cx.fillStyle=C_.net; cx.fillRect(PX,MY-2,CW,4);
+
+  cx.font='10px VT323,monospace'; cx.textAlign='center';
+  cx.fillStyle='rgba(255,215,0,0.5)'; cx.fillText('REYES 👑',MX,PY+14);
+  cx.fillStyle='rgba(74,170,255,0.5)'; cx.fillText('ASPIRANTES ⚡',MX,PY+CH-6);
+
+  // Puerta (lado derecho)
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=2; cx.setLineDash([4,4]);
+  cx.beginPath(); cx.moveTo(DOOR_X,BY_BASE-20); cx.lineTo(DOOR_X+10,BY_BASE-20);
+  cx.lineTo(DOOR_X+10,BY_BASE+20); cx.lineTo(DOOR_X,BY_BASE+20); cx.stroke();
+  cx.setLineDash([]);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.2)'; cx.textAlign='left';
+  cx.fillText('PUERTA',DOOR_X+2,BY_BASE-24);
+
+  // Monitor + cesto
+  cx.fillStyle='#7a3c10';
+  cx.beginPath(); cx.roundRect(MON_X-16,MON_Y-8,32,17,3); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=1; cx.stroke();
+  cx.font='11px Arial'; cx.fillStyle='rgba(255,255,255,0.85)'; cx.textAlign='center';
+  cx.fillText('🎾',MON_X,MON_Y+4);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.3)';
+  cx.fillText('MON',MON_X,MON_Y+16);
+
+  // Jugadores
+  [pC1,pC2,pA1,pA2,pB1,pB2].forEach(drawPlayer);
+
+  // Bola
+  if(ball.vis) drawBall(ball.x,ball.y,ball.color,ball.r,ball.lob);
+
+  // Partículas
+  parts.forEach(p=>{
+    cx.save(); cx.globalAlpha=p.life; cx.fillStyle=p.col;
+    if(p.star){
+      cx.shadowColor=p.col; cx.shadowBlur=8; cx.beginPath();
+      for(let i=0;i<5;i++){
+        const a=(i*4*Math.PI/5)-Math.PI/2,ra=(i*4*Math.PI/5+2*Math.PI/5)-Math.PI/2;
+        i===0?cx.moveTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r)
+             :cx.lineTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r);
+        cx.lineTo(p.x+Math.cos(ra)*p.r*.4,p.y+Math.sin(ra)*p.r*.4);
+      }
+      cx.closePath(); cx.fill();
+    } else { cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fill(); }
+    cx.restore();
+  });
+}
+
+function drawPlayer(p){
+  if(!p.vis) return;
+  const r=12;
+  const blocked=p.flash===2;
+  const col=blocked?'#444':p.color;
+  cx.save();
+  cx.shadowColor=blocked?'#ff4757':col; cx.shadowBlur=blocked?18:10;
+  cx.fillStyle=col;
+  cx.beginPath(); cx.arc(p.x,p.y,r,0,Math.PI*2); cx.fill();
+  cx.strokeStyle=blocked?'#ff4757':'rgba(255,255,255,0.3)'; cx.lineWidth=blocked?2.5:1.5; cx.stroke();
+  cx.shadowBlur=0;
+  cx.font='bold 8px Arial'; cx.fillStyle=blocked?'#666':'rgba(0,0,0,0.85)';
+  cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(p.label,p.x,p.y);
+  cx.textBaseline='alphabetic';
+  if(blocked){ cx.font='12px Arial'; cx.fillText('❌',p.x,p.y-r-4); }
+  if(p.crown){ cx.font='13px Arial'; cx.fillText('👑',p.x,p.y-r-4); }
+  cx.restore();
+}
+
+function drawBall(x,y,col,r,lob){
+  cx.save();
+  cx.shadowColor=col; cx.shadowBlur=lob?18:12; cx.fillStyle=col;
+  cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
+  if(lob){
+    cx.strokeStyle='rgba(144,238,144,0.4)'; cx.lineWidth=1.5;
+    cx.beginPath(); cx.arc(x,y,r+4,0,Math.PI*2); cx.stroke();
+  }
+  cx.restore();
+}
+
+draw();
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(frame>=TOTAL) resetAll();
+  playing=!playing;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSA':'▶ PLAY';
+  if(playing) tick(); else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('btnSpd').addEventListener('click',()=>{
+  spdIdx=(spdIdx+1)%speeds.length; spd=speeds[spdIdx];
+  document.getElementById('btnSpd').textContent=spd+'×';
+});
+
+function resetAll(){
+  playing=false; cancelAnimationFrame(rafId); frame=0;
+  initState();
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+  document.getElementById('txt').textContent='Pulsa PLAY para ver la animación';
+  document.getElementById('prog').style.width='0%';
+  setCD('');
+  draw();
+}
+</script>
+</body>
+</html>

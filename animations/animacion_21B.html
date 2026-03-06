@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21 B — Animación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#08080f; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; font-family:'VT323',monospace; color:#ddd; }
+  h1 { font-family:'Press Start 2P',monospace; font-size:14px; color:#ffd700; text-align:center; margin-bottom:4px; text-shadow:0 0 18px rgba(255,215,0,0.5); }
+  .sub { font-size:18px; color:#666; margin-bottom:14px; text-align:center; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { display:block; border:2px solid #222; }
+  .panel { width:230px; display:flex; flex-direction:column; gap:10px; }
+  .scoreboard { background:#0d0d1a; border:2px solid #ffd700; padding:10px; text-align:center; box-shadow:0 0 12px rgba(255,215,0,0.15); }
+  .score-row { display:flex; justify-content:space-around; align-items:center; }
+  .score-team { flex:1; }
+  .score-name { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; display:block; margin-bottom:4px; }
+  .score-val { font-family:'Press Start 2P',monospace; font-size:26px; color:#fff; display:block; }
+  .score-sep { font-family:'Press Start 2P',monospace; font-size:16px; color:#444; }
+  .action-box { background:#0d0d1a; border:2px solid #4af; padding:10px; font-size:17px; color:#4af; min-height:80px; line-height:1.5; }
+  .action-box .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; opacity:0.6; display:block; margin-bottom:4px; }
+  .rules { background:#0d0d1a; border:2px solid #333; padding:10px; font-size:15px; color:#888; line-height:1.65; }
+  .rules .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#555; display:block; margin-bottom:6px; }
+  .rules strong { color:#ffd700; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { font-family:'Press Start 2P',monospace; font-size:8px; padding:7px 12px; border:2px solid; background:transparent; cursor:pointer; transition:all 0.1s; }
+  .btn-play  { border-color:#ffd700; color:#ffd700; } .btn-play:hover  { background:#ffd700; color:#000; }
+  .btn-reset { border-color:#666; color:#666; }       .btn-reset:hover { background:#666; color:#000; }
+  .btn-spd   { border-color:#4af; color:#4af; }       .btn-spd:hover   { background:#4af; color:#000; }
+  .progress-bar { height:4px; background:#1a1a2a; border:1px solid #333; margin-top:2px; }
+  .progress-fill { height:100%; background:#ffd700; width:0%; }
+</style>
+</head>
+<body>
+
+<h1>21 B</h1>
+<p class="sub">6 jugadores · fondo · no repetir golpe · a 21 puntos</p>
+
+<div class="wrap">
+  <div>
+    <canvas id="c" width="240" height="500"></canvas>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    <div class="controls" style="margin-top:10px;">
+      <button class="btn btn-play" id="btnPlay">▶ PLAY</button>
+      <button class="btn btn-spd"  id="btnSpd">1×</button>
+      <button class="btn btn-reset" id="btnReset">↺</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scoreboard">
+      <div class="score-row">
+        <div class="score-team"><span class="score-name">EQ. A 🟡</span><span class="score-val" id="scoreA">0</span></div>
+        <span class="score-sep">—</span>
+        <div class="score-team"><span class="score-name">EQ. B 🟣</span><span class="score-val" id="scoreB">0</span></div>
+      </div>
+    </div>
+
+    <div class="action-box">
+      <span class="lbl">// ACCIÓN</span>
+      <span id="txt">Pulsa PLAY para ver la animación</span>
+    </div>
+
+    <div class="rules">
+      <span class="lbl">// REGLAS</span>
+      <p>👥 Los 3 jugadores en el <strong>fondo</strong></p>
+      <p>❌ El que golpea <strong>no puede repetir</strong> la siguiente</p>
+      <p>💬 Hay que comunicarse: <strong>"¡yo no puedo, ve tú!"</strong></p>
+      <p>👁 Busca al jugador que <strong>golpeó la última</strong></p>
+      <p>🎾 Monitor lanza <strong>bola simple</strong> al equipo contrario</p>
+      <p>🔄 A los <strong>11 puntos</strong> cambian de lado (6 jugadores)</p>
+      <p>🏆 Primero en llegar a <strong>21 puntos</strong> gana</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('c'), cx=cv.getContext('2d');
+const W=240,H=500,PX=14,PY=10;
+const CW=W-PX*2, CH=460;
+const MX=PX+CW/2, MY=PY+CH/2;
+const SD=CH*0.35, SQT=MY-SD, SQB=MY+SD;
+
+const AY = PY+CH-48;
+const BY = PY+48;
+const L_X = PX+CW*0.18;
+const C_X = MX;
+const R_X = PX+CW*0.82;
+const MON_X=MX, MON_Y=PY+CH-12;
+
+const C={
+  court:'#1a5c38', line:'#fff', net:'#bbb',
+  A:'#f9ca24', B:'#a855f7',
+  ball:'#fff9c4', fail:'#ff4757', win:'#ffd700',
+};
+
+let parts=[];
+function sparks(x,y,col,n=8,sp=2){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*.5,s=sp+Math.random()*sp;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col,life:1,r:2+Math.random()*3,star:false});
+  }
+}
+function starburst(x,y,n=12){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i,s=2+Math.random()*3.5;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col:'#ffd700',life:1,r:3+Math.random()*4,star:true});
+  }
+}
+function tickP(){parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.life-=.016;return p.life>0;});}
+
+// Jugadores: flash=0 libre, flash=2 bloqueado
+let PA, PB, ball, scores;
+
+function mkP(label,color,x,y){ return {label,color,x,y,flash:0}; }
+
+function resetPlayers(){
+  PA={ l:mkP('A1',C.A,L_X,AY), c:mkP('A2',C.A,C_X,AY), r:mkP('A3',C.A,R_X,AY) };
+  PB={ l:mkP('B1',C.B,L_X,BY), c:mkP('B2',C.B,C_X,BY), r:mkP('B3',C.B,R_X,BY) };
+}
+
+function initState(){
+  resetPlayers();
+  ball={x:MON_X,y:MON_Y,vis:false,color:C.ball,r:5};
+  scores={a:0,b:0}; parts=[];
+  document.getElementById('scoreA').textContent=0;
+  document.getElementById('scoreB').textContent=0;
+}
+initState();
+
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t));
+const ease=t=>t<.5?2*t*t:-1+(4-2*t)*t;
+
+function addScore(team){
+  scores[team]++;
+  document.getElementById('score'+team.toUpperCase()).textContent=scores[team];
+}
+
+function clearBlocks(){
+  [PA.l,PA.c,PA.r,PB.l,PB.c,PB.r].forEach(p=>p.flash=0);
+}
+
+// Cada paso tiene dos fases visuales claras:
+// FASE 1 (0→0.5): bola en vuelo, jugador bloqueado visible con ❌
+// FASE 2 (0.5→1): pausa, se ve bien quién está bloqueado antes del siguiente golpe
+
+const SEQ=[
+
+  // ── PRESENTACIÓN ──
+  {dur:80, txt:'3 jugadores en el fondo por equipo — todos libres al empezar cada punto',
+   fn(p){ ball.vis=false; clearBlocks(); }},
+
+  // ══════════════════════════════
+  // PUNTO 1: intercambio normal
+  // Monitor→B2 · B2 golpea (B2❌) · A2 golpea (A2❌) · B1 golpea (B1❌) · A3 falla
+  // ══════════════════════════════
+
+  // INICIO PUNTO 1 — todos libres
+  {dur:30, txt:'— PUNTO 1 — todos libres al empezar ✅',
+   fn(p){ ball.vis=false; clearBlocks(); }},
+
+  // Monitor → B2
+  {dur:65, txt:'Monitor lanza a B2 — B2 golpea · queda bloqueado ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(MON_X, C_X, ease(p));
+     ball.y=lerp(MON_Y, BY, ease(p));
+     // Al llegar la bola, B2 golpea y queda bloqueado
+     if(p>.75){ PB.c.flash=2; }
+   }},
+
+  // Pausa — se ve B2 bloqueado
+  {dur:45, txt:'B2 ❌ bloqueado — sus compañeros B1 y B3 están libres',
+   fn(p){ ball.vis=false; PB.c.flash=2; }},
+
+  // B2 golpea hacia A — llega a A2
+  {dur:65, txt:'La bola va al campo A — A2 la busca y golpea · A2 queda bloqueada ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(C_X, C_X, p);
+     ball.y=lerp(BY, AY, ease(p));
+     PB.c.flash=2;
+     if(p>.75){ PA.c.flash=2; }
+   }},
+
+  // Pausa — se ve A2 bloqueada
+  {dur:45, txt:'A2 ❌ bloqueada — A1 y A3 están libres para el siguiente',
+   fn(p){ ball.vis=false; PB.c.flash=2; PA.c.flash=2; }},
+
+  // A2 golpea hacia B — llega a B1 que corre
+  {dur:65, txt:'La bola cruza a B — B1 corre a buscarla · golpea · B1 bloqueado ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(C_X, L_X, ease(p));
+     ball.y=lerp(AY, BY, ease(p));
+     PA.c.flash=2; PB.c.flash=0;
+     PB.l.x=lerp(L_X, L_X-5, ease(p));
+     if(p>.75){ PB.l.flash=2; }
+   }},
+
+  // Pausa — B1 bloqueado, B2 libre de nuevo
+  {dur:45, txt:'B1 ❌ bloqueado — ojo: B2 ya está libre de nuevo para este punto',
+   fn(p){ ball.vis=false; PA.c.flash=2; PB.l.flash=2; PB.c.flash=0; }},
+
+  // B1 golpea hacia A — A3 intenta pero llega tarde, falla
+  {dur:65, txt:'La bola va al campo A — A3 corre pero no llega ❌ · punto equipo A ⭐',
+   fn(p){
+     ball.color=p>.6?C.fail:C.ball;
+     ball.vis=true;
+     ball.x=lerp(L_X, R_X, ease(p));
+     ball.y=lerp(BY, AY+12, ease(p));
+     PA.c.flash=2; PB.l.flash=2;
+     PA.r.flash=p>.6&&p<.95?2:0;
+     if(p>.78) ball.vis=false;
+     if(p>.62&&p<.68){ sparks(R_X,AY+8,C.fail,8,2); addScore('a'); }
+   }},
+
+  // ══════════════════════════════
+  // PUNTO 2: B3 intenta repetir → NORMA INCUMPLIDA
+  // Monitor→B3 · B3 golpea (B3❌) · A1 golpea (A1❌) · B3 intenta repetir → FALLO
+  // ══════════════════════════════
+
+  {dur:35, txt:'— PUNTO 2 — todos libres al empezar ✅',
+   fn(p){ ball.vis=false; clearBlocks(); }},
+
+  {dur:65, txt:'Monitor lanza a B3 — B3 golpea · queda bloqueado ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(MON_X, R_X, ease(p));
+     ball.y=lerp(MON_Y, BY, ease(p));
+     if(p>.75){ PB.r.flash=2; }
+   }},
+
+  {dur:45, txt:'B3 ❌ bloqueado — B1 y B2 están libres',
+   fn(p){ ball.vis=false; PB.r.flash=2; }},
+
+  {dur:65, txt:'La bola llega a A — A1 la recibe y golpea · A1 bloqueada ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(R_X, L_X, ease(p));
+     ball.y=lerp(BY, AY, ease(p));
+     PB.r.flash=2;
+     if(p>.75){ PA.l.flash=2; }
+   }},
+
+  {dur:45, txt:'A1 ❌ bloqueada — A2 y A3 libres · en B... B3 sigue bloqueado ❌',
+   fn(p){ ball.vis=false; PB.r.flash=2; PA.l.flash=2; }},
+
+  // B3 intenta golpear aunque está bloqueado
+  {dur:70, txt:'⚠️ La bola va hacia B3... ¡pero B3 sigue bloqueado! ¡NORMA INCUMPLIDA! ❌',
+   fn(p){
+     ball.color=p>.45?C.fail:C.ball;
+     ball.vis=true;
+     ball.x=lerp(L_X, R_X, ease(p));
+     ball.y=lerp(AY, BY, ease(p));
+     PB.r.flash=2; PA.l.flash=2;
+     if(p>.65) ball.vis=false;
+     if(p>.48&&p<.54){
+       sparks(R_X,BY,C.fail,14,2.5);
+       addScore('a');
+     }
+   }},
+
+  {dur:40, txt:'B3 tocó sin poder — punto para equipo A ⭐ (A:2 · B:0)',
+   fn(p){ ball.vis=false; PB.r.flash=2; PA.l.flash=2; }},
+
+  // ══════════════════════════════
+  // PUNTO 3: punto limpio con buena rotación
+  // Monitor→B1 · B1 golpea (B1❌) · A2 golpea (A2❌) · B2 golpea (B2❌) · A1 ganadora
+  // ══════════════════════════════
+
+  {dur:35, txt:'— PUNTO 3 — todos libres al empezar ✅',
+   fn(p){ ball.vis=false; clearBlocks(); }},
+
+  {dur:65, txt:'Monitor lanza a B1 — B1 golpea · queda bloqueado ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(MON_X, L_X, ease(p));
+     ball.y=lerp(MON_Y, BY, ease(p));
+     if(p>.75){ PB.l.flash=2; }
+   }},
+
+  {dur:45, txt:'B1 ❌ bloqueado — B2 y B3 libres',
+   fn(p){ ball.vis=false; PB.l.flash=2; }},
+
+  {dur:65, txt:'La bola va al centro A — A2 golpea cruzado · A2 bloqueada ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(L_X, C_X, ease(p));
+     ball.y=lerp(BY, AY, ease(p));
+     PB.l.flash=2;
+     if(p>.75){ PA.c.flash=2; }
+   }},
+
+  {dur:45, txt:'A2 ❌ bloqueada — A1 y A3 libres · B1 ya libre también',
+   fn(p){ ball.vis=false; PB.l.flash=0; PA.c.flash=2; }},
+
+  {dur:65, txt:'La bola cruza a B — B2 se desplaza y golpea · B2 bloqueado ❌',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     ball.x=lerp(C_X, C_X, p);
+     ball.y=lerp(AY, BY, ease(p));
+     PA.c.flash=2;
+     PB.c.x=lerp(C_X, C_X+5, ease(p));
+     if(p>.75){ PB.c.flash=2; }
+   }},
+
+  {dur:45, txt:'B2 ❌ bloqueado — B1 y B3 libres · A2 sigue bloqueada ❌',
+   fn(p){ ball.vis=false; PA.c.flash=2; PB.c.flash=2; }},
+
+  {dur:65, txt:'La bola vuelve a A — A1 remata ganador · B1 no llega ❌ · punto A ⭐',
+   fn(p){
+     ball.color=p>.6?C.fail:C.ball;
+     ball.vis=true;
+     ball.x=lerp(C_X, L_X, ease(p));
+     ball.y=lerp(BY, AY+10, ease(p));
+     PA.c.flash=2; PB.c.flash=2;
+     PB.l.flash=p>.6&&p<.95?2:0;
+     if(p>.78) ball.vis=false;
+     if(p>.62&&p<.68){
+       sparks(L_X,AY+6,C.fail,8,2);
+       starburst(L_X,AY,10);
+       addScore('a');
+     }
+   }},
+
+  {dur:70, txt:'A:3 · B:0 — comunicación y desmarque hasta llegar a 21 🏆',
+   fn(p){ ball.vis=false; clearBlocks(); }},
+];
+
+const TOTAL=SEQ.reduce((s,st)=>s+st.dur,0);
+let playing=false,frame=0,spd=1,rafId=null;
+const speeds=[1,2,3]; let spdIdx=0;
+
+function currentStep(){
+  let acc=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(frame<acc+SEQ[i].dur)return{step:SEQ[i],p:(frame-acc)/SEQ[i].dur};
+    acc+=SEQ[i].dur;
+  }
+  return null;
+}
+
+function tick(){
+  if(!playing)return;
+  for(let s=0;s<spd;s++){
+    const cur=currentStep();
+    if(!cur){playing=false;document.getElementById('btnPlay').textContent='↺ REPLAY';draw();return;}
+    cur.step.fn(cur.p);
+    document.getElementById('txt').textContent=cur.step.txt;
+    document.getElementById('prog').style.width=(frame/TOTAL*100)+'%';
+    tickP(); frame++;
+  }
+  draw();
+  rafId=requestAnimationFrame(tick);
+}
+
+function draw(){
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle=C.court; cx.fillRect(PX,PY,CW,CH);
+  cx.fillStyle='rgba(249,202,36,0.06)'; cx.fillRect(PX,MY,CW,PY+CH-MY);
+  cx.fillStyle='rgba(168,85,247,0.06)'; cx.fillRect(PX,PY,CW,MY-PY);
+
+  cx.strokeStyle=C.line; cx.lineWidth=1.5;
+  cx.strokeRect(PX,PY,CW,CH);
+  [[MX,PY,MX,PY+CH],[PX,SQT,PX+CW,SQT],[PX,SQB,PX+CW,SQB]].forEach(([x1,y1,x2,y2])=>{
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  });
+  cx.fillStyle=C.net; cx.fillRect(PX,MY-2,CW,4);
+
+  cx.font='11px VT323,monospace'; cx.textAlign='center';
+  cx.fillStyle='rgba(168,85,247,0.6)'; cx.fillText('EQUIPO B',MX,PY+14);
+  cx.fillStyle='rgba(249,202,36,0.6)'; cx.fillText('EQUIPO A',MX,PY+CH-6);
+
+  // Cesto + monitor
+  cx.fillStyle='#7a3c10';
+  cx.beginPath(); cx.roundRect(MON_X-16,MON_Y-24,32,17,3); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=1; cx.stroke();
+  cx.font='11px Arial'; cx.fillStyle='rgba(255,255,255,0.85)'; cx.textAlign='center';
+  cx.fillText('🎾',MON_X,MON_Y-11);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.3)';
+  cx.fillText('MONITOR',MON_X,MON_Y+4);
+
+  [PA.l,PA.c,PA.r,PB.l,PB.c,PB.r].forEach(drawPlayer);
+
+  if(ball.vis) drawBall(ball.x,ball.y,ball.color,ball.r);
+
+  parts.forEach(p=>{
+    cx.save(); cx.globalAlpha=p.life; cx.fillStyle=p.col;
+    if(p.star){
+      cx.shadowColor=p.col; cx.shadowBlur=6; cx.beginPath();
+      for(let i=0;i<5;i++){
+        const a=(i*4*Math.PI/5)-Math.PI/2,ra=(i*4*Math.PI/5+2*Math.PI/5)-Math.PI/2;
+        i===0?cx.moveTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r)
+             :cx.lineTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r);
+        cx.lineTo(p.x+Math.cos(ra)*p.r*.4,p.y+Math.sin(ra)*p.r*.4);
+      }
+      cx.closePath(); cx.fill();
+    } else { cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fill(); }
+    cx.restore();
+  });
+}
+
+function drawPlayer(p){
+  const r=11;
+  const blocked = p.flash===2;
+  const col = blocked ? '#444' : p.color;
+  cx.save();
+  cx.shadowColor=blocked?C.fail:col;
+  cx.shadowBlur=blocked?16:8;
+  cx.fillStyle=col;
+  cx.beginPath(); cx.arc(p.x,p.y,r,0,Math.PI*2); cx.fill();
+  cx.strokeStyle=blocked?C.fail:'rgba(0,0,0,0.4)';
+  cx.lineWidth=blocked?2.5:1.5; cx.stroke();
+  cx.shadowBlur=0;
+  cx.font='bold 8px Arial'; cx.fillStyle=blocked?'#666':'rgba(0,0,0,0.8)';
+  cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(p.label,p.x,p.y);
+  cx.textBaseline='alphabetic';
+  if(blocked){
+    cx.font='14px Arial'; cx.textAlign='center';
+    cx.fillText('❌',p.x,p.y-r-5);
+  }
+  cx.font='11px VT323,monospace';
+  cx.fillStyle=blocked?'rgba(255,80,80,0.6)':'rgba(255,255,255,0.7)';
+  cx.fillText(p.label,p.x,p.y+r+11);
+  cx.restore();
+}
+
+function drawBall(x,y,col,r){
+  cx.save();
+  cx.shadowColor=col; cx.shadowBlur=12; cx.fillStyle=col;
+  cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
+  cx.restore();
+}
+
+draw();
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(frame>=TOTAL) resetAll();
+  playing=!playing;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSA':'▶ PLAY';
+  if(playing) tick(); else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('btnSpd').addEventListener('click',()=>{
+  spdIdx=(spdIdx+1)%speeds.length; spd=speeds[spdIdx];
+  document.getElementById('btnSpd').textContent=spd+'×';
+});
+
+function resetAll(){
+  playing=false; cancelAnimationFrame(rafId); frame=0;
+  initState();
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+  document.getElementById('txt').textContent='Pulsa PLAY para ver la animación';
+  document.getElementById('prog').style.width='0%';
+  draw();
+}
+</script>
+</body>
+</html>

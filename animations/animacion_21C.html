@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21 C — Animación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#08080f; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; font-family:'VT323',monospace; color:#ddd; }
+  h1 { font-family:'Press Start 2P',monospace; font-size:14px; color:#ffd700; text-align:center; margin-bottom:4px; text-shadow:0 0 18px rgba(255,215,0,0.5); }
+  .sub { font-size:18px; color:#666; margin-bottom:14px; text-align:center; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { display:block; border:2px solid #222; }
+  .panel { width:230px; display:flex; flex-direction:column; gap:10px; }
+  .scoreboard { background:#0d0d1a; border:2px solid #ffd700; padding:10px; text-align:center; box-shadow:0 0 12px rgba(255,215,0,0.15); }
+  .score-row { display:flex; justify-content:space-around; align-items:center; }
+  .score-team { flex:1; }
+  .score-name { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; display:block; margin-bottom:4px; }
+  .score-val { font-family:'Press Start 2P',monospace; font-size:26px; color:#fff; display:block; }
+  .score-sep { font-family:'Press Start 2P',monospace; font-size:16px; color:#444; }
+  .turn-box { background:#0d0d1a; border:2px solid #4af; padding:8px 10px; }
+  .turn-label { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; display:block; margin-bottom:6px; }
+  .turn-row { display:flex; justify-content:space-around; align-items:center; margin-bottom:4px; }
+  .turn-name { font-size:13px; color:#555; width:32px; }
+  .turn-slot { font-family:'Press Start 2P',monospace; font-size:9px; padding:4px 6px; border:1px solid #333; color:#555; min-width:28px; text-align:center; }
+  .turn-slot.active { border-color:#ffd700; color:#ffd700; background:rgba(255,215,0,0.1); box-shadow:0 0 6px rgba(255,215,0,0.3); }
+  .action-box { background:#0d0d1a; border:2px solid #4af; padding:10px; font-size:17px; color:#4af; min-height:80px; line-height:1.5; }
+  .action-box .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; opacity:0.6; display:block; margin-bottom:4px; }
+  .rules { background:#0d0d1a; border:2px solid #333; padding:10px; font-size:15px; color:#888; line-height:1.65; }
+  .rules .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#555; display:block; margin-bottom:6px; }
+  .rules strong { color:#ffd700; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { font-family:'Press Start 2P',monospace; font-size:8px; padding:7px 12px; border:2px solid; background:transparent; cursor:pointer; transition:all 0.1s; }
+  .btn-play  { border-color:#ffd700; color:#ffd700; } .btn-play:hover  { background:#ffd700; color:#000; }
+  .btn-reset { border-color:#666; color:#666; }       .btn-reset:hover { background:#666; color:#000; }
+  .btn-spd   { border-color:#4af; color:#4af; }       .btn-spd:hover   { background:#4af; color:#000; }
+  .progress-bar { height:4px; background:#1a1a2a; border:1px solid #333; margin-top:2px; }
+  .progress-fill { height:100%; background:#ffd700; width:0%; }
+</style>
+</head>
+<body>
+
+<h1>21 C</h1>
+<p class="sub">media pista · orden fijo · turno rotativo · a 21 puntos</p>
+
+<div class="wrap">
+  <div>
+    <canvas id="c" width="240" height="500"></canvas>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    <div class="controls" style="margin-top:10px;">
+      <button class="btn btn-play" id="btnPlay">▶ PLAY</button>
+      <button class="btn btn-spd"  id="btnSpd">1×</button>
+      <button class="btn btn-reset" id="btnReset">↺</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scoreboard">
+      <div class="score-row">
+        <div class="score-team"><span class="score-name">EQ. A 🟡</span><span class="score-val" id="scoreA">0</span></div>
+        <span class="score-sep">—</span>
+        <div class="score-team"><span class="score-name">EQ. B 🟣</span><span class="score-val" id="scoreB">0</span></div>
+      </div>
+    </div>
+
+    <div class="turn-box">
+      <span class="turn-label">// TURNO ACTUAL</span>
+      <div class="turn-row">
+        <span class="turn-name">Eq.A</span>
+        <span class="turn-slot" id="tA0">A1</span>
+        <span class="turn-slot" id="tA1">A2</span>
+        <span class="turn-slot" id="tA2">A3</span>
+      </div>
+      <div class="turn-row">
+        <span class="turn-name">Eq.B</span>
+        <span class="turn-slot" id="tB0">B1</span>
+        <span class="turn-slot" id="tB1">B2</span>
+        <span class="turn-slot" id="tB2">B3</span>
+      </div>
+    </div>
+
+    <div class="action-box">
+      <span class="lbl">// ACCIÓN</span>
+      <span id="txt">Pulsa PLAY para ver la animación</span>
+    </div>
+
+    <div class="rules">
+      <span class="lbl">// REGLAS</span>
+      <p>📐 Jugadores sobre la <strong>línea de saque</strong></p>
+      <p>🔢 Orden fijo: <strong>A1 → A2 → A3 → A1...</strong></p>
+      <p>👉 Golpeas y te quitas — <strong>intercambio mientras la bola vuela</strong></p>
+      <p>⏳ No te quitas hasta que <strong>golpeas una bola</strong></p>
+      <p>🎾 Monitor lanza siempre al <strong>equipo de enfrente</strong></p>
+      <p>🔄 A los <strong>11 puntos</strong> cambian de lado</p>
+      <p>🏆 Primero en llegar a <strong>21 puntos</strong> gana</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('c'), cx=cv.getContext('2d');
+const W=240, H=500, PX=14, PY=10;
+const CW=W-PX*2, CH=460;
+const MX=PX+CW/2, MY=PY+CH/2;
+const SD=CH*0.35;
+
+// Layout: mitad izquierda = zona de juego, mitad derecha = monitor
+// Línea de saque A: Y = MY+SD  (jugadores sobre esta línea)
+// Línea de saque B: Y = MY-SD
+
+const LINE_AY = MY+SD;   // línea de saque equipo A
+const LINE_BY = MY-SD;   // línea de saque equipo B
+const PLAY_X  = PX + (MX-PX)/2;  // centro horizontal del cuadro izquierdo
+
+// Monitor en cuadro derecho, a la misma altura que la línea de saque A
+const MON_X  = MX + (PX+CW-MX)/2;
+const MON_Y  = LINE_AY;
+
+// Cola detrás de la línea de fondo
+const COLA_AY = PY+CH-20;  // fondo equipo A
+const COLA_BY = PY+20;     // fondo equipo B
+const COLA_X1 = PX+16;
+const COLA_X2 = PX+34;
+
+const C={
+  court:'#1a5c38', line:'#fff', net:'#bbb',
+  A:'#f9ca24', B:'#a855f7',
+  ball:'#fff9c4', fail:'#ff4757', win:'#ffd700',
+};
+
+let parts=[];
+function sparks(x,y,col,n=8,sp=2){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*.5,s=sp+Math.random()*sp;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col,life:1,r:2+Math.random()*3});
+  }
+}
+function starburst(x,y,n=12){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i,s=2+Math.random()*3.5;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col:'#ffd700',life:1,r:3+Math.random()*4,star:true});
+  }
+}
+function tickP(){parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.life-=.016;return p.life>0;});}
+
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t));
+const ease=t=>t<.5?2*t*t:-1+(4-2*t)*t;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+
+// Estado de jugadores
+// activo: está sobre la línea, listo para golpear
+// cola: detrás del fondo esperando
+let tA, tB, scores, ball;
+
+// Posiciones interpoladas de los 6 jugadores
+// Cada jugador: {label, color, x, y, alpha}
+let pA0,pA1,pA2, pB0,pB1,pB2;
+
+function labA(i){ return 'A'+(i%3+1); }
+function labB(i){ return 'B'+(i%3+1); }
+
+// Configuración inicial: activo sobre la línea, los otros en la cola
+function initTurn(ta,tb){
+  tA=ta; tB=tb;
+  // Equipo A: activo sobre LINE_AY, los otros en cola
+  pA0={label:labA(ta),   color:C.A, x:PLAY_X,  y:LINE_AY,  alpha:1,   flash:0};
+  pA1={label:labA(ta+1), color:C.A, x:COLA_X1, y:COLA_AY,  alpha:0.4, flash:0};
+  pA2={label:labA(ta+2), color:C.A, x:COLA_X2, y:COLA_AY,  alpha:0.4, flash:0};
+  // Equipo B: activo sobre LINE_BY, los otros en cola
+  pB0={label:labB(tb),   color:C.B, x:PLAY_X,  y:LINE_BY,  alpha:1,   flash:0};
+  pB1={label:labB(tb+1), color:C.B, x:COLA_X1, y:COLA_BY,  alpha:0.4, flash:0};
+  pB2={label:labB(tb+2), color:C.B, x:COLA_X2, y:COLA_BY,  alpha:0.4, flash:0};
+  updateTurnUI(ta%3, tb%3);
+}
+
+function updateTurnUI(ta,tb){
+  for(let i=0;i<3;i++){
+    document.getElementById('tA'+i).className='turn-slot'+(i===ta%3?' active':'');
+    document.getElementById('tB'+i).className='turn-slot'+(i===tb%3?' active':'');
+  }
+}
+
+function initState(){
+  initTurn(0,0);
+  ball={x:MON_X,y:MON_Y,vis:false,color:C.ball,r:5};
+  scores={a:0,b:0}; parts=[];
+  document.getElementById('scoreA').textContent=0;
+  document.getElementById('scoreB').textContent=0;
+}
+initState();
+
+let scoredThisStep=false;
+function addScore(team){
+  if(scoredThisStep) return;
+  scoredThisStep=true;
+  scores[team]++;
+  document.getElementById('score'+team.toUpperCase()).textContent=scores[team];
+}
+
+// ── INTERCAMBIO ANIMADO ──
+// Durante el vuelo de la bola, el jugador que acaba de golpear se va a la cola
+// y el siguiente entra a la línea. Se hace interpolando posiciones.
+// swapA(p): 0→1, anima salida del activo A y entrada del siguiente
+function swapA(p){
+  pA0.x = lerp(PLAY_X,  COLA_X2, ease(p));
+  pA0.y = lerp(LINE_AY, COLA_AY, ease(p));
+  pA0.alpha = lerp(1, 0.4, p);
+  pA1.x = lerp(COLA_X1, PLAY_X,  ease(p));
+  pA1.y = lerp(COLA_AY, LINE_AY, ease(p));
+  pA1.alpha = lerp(0.4, 1, p);
+}
+function swapB(p){
+  pB0.x = lerp(PLAY_X,  COLA_X2, ease(p));
+  pB0.y = lerp(LINE_BY, COLA_BY, ease(p));
+  pB0.alpha = lerp(1, 0.4, p);
+  pB1.x = lerp(COLA_X1, PLAY_X,  ease(p));
+  pB1.y = lerp(COLA_BY, LINE_BY, ease(p));
+  pB1.alpha = lerp(0.4, 1, p);
+}
+function commitSwapA(){
+  // Renombrar: el A1 se va atrás, A2 pasa a ser el activo
+  const old0=pA0, old1=pA1, old2=pA2;
+  pA0={...old1, x:PLAY_X, y:LINE_AY, alpha:1};
+  pA1={...old2, x:COLA_X1, y:COLA_AY, alpha:0.4};
+  pA2={...old0, x:COLA_X2, y:COLA_AY, alpha:0.4};
+  tA++;
+  updateTurnUI(tA%3, tB%3);
+}
+function commitSwapB(){
+  const old0=pB0, old1=pB1, old2=pB2;
+  pB0={...old1, x:PLAY_X, y:LINE_BY, alpha:1};
+  pB1={...old2, x:COLA_X1, y:COLA_BY, alpha:0.4};
+  pB2={...old0, x:COLA_X2, y:COLA_BY, alpha:0.4};
+  tB++;
+  updateTurnUI(tA%3, tB%3);
+}
+
+let swapADone=false, swapBDone=false;
+
+// ── SECUENCIA ──
+// Cada "golpe + vuelo" es UN paso continuo:
+//   0→0.15: jugador golpea (flash)
+//   0.15→1: bola vuela + intercambio simultáneo de jugadores
+//
+// PUNTO 1: Monitor→B1 golpea→[B swap, bola vuela]→A1 golpea→[A swap, bola vuela]→B2 golpea→[B swap, bola vuela]→A2 falla
+// PUNTO 2: A2 sigue (no golpeó)→Monitor→B3 manda fuera→A2 sigue→Monitor→A2 golpea→[A swap]→B3 falla→A gana
+
+const SEQ=[
+
+  {dur:70, txt:'Jugadores sobre la línea de saque · cola detrás del fondo · monitor en cuadro derecho',
+   fn(p){ ball.vis=false; initTurn(0,0); swapADone=false; swapBDone=false; }},
+
+  // ══ PUNTO 1: Monitor→B1 · B1 golpea→swap B · A1 golpea→swap A · B2 golpea→swap B · A2 falla → swap ambos
+  {dur:25, txt:'— PUNTO 1 — A1 y B1 en pista · A2,A3 y B2,B3 en cola',
+   fn(p){ ball.vis=false; initTurn(0,0); swapADone=false; swapBDone=false; }},
+
+  // Monitor (lado A) lanza al equipo de enfrente: B
+  {dur:85, txt:'Monitor lanza a B1 — B1 golpea y SE QUITA · B2 entra mientras la bola vuela a A1',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     if(p<.38){
+       ball.x=lerp(MON_X, PLAY_X, ease(p/.38));
+       ball.y=lerp(MON_Y, LINE_BY, ease(p/.38));
+     } else {
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_BY, LINE_AY, ease((p-.38)/.62));
+       swapB(clamp((p-.38)/.62,0,1));
+     }
+     if(p>.36&&p<.42) pB0.flash=1; else pB0.flash=0;
+   }},
+
+  // A1 golpea → swap A · bola vuela a B2
+  {dur:85, txt:'A1 golpea y SE QUITA · A2 entra mientras la bola vuela a B2',
+   fn(p){
+     if(!swapBDone){ commitSwapB(); swapBDone=true; swapADone=false; }
+     ball.vis=true; ball.color=C.ball;
+     if(p<.15){ ball.x=PLAY_X; ball.y=LINE_AY; pA0.flash=1; }
+     else {
+       pA0.flash=0;
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_AY, LINE_BY, ease((p-.15)/.85));
+       swapA(clamp((p-.15)/.85,0,1));
+     }
+   }},
+
+  // B2 golpea → swap B · bola vuela a A2
+  {dur:85, txt:'B2 golpea y SE QUITA · B3 entra mientras la bola vuela a A2',
+   fn(p){
+     if(!swapADone){ commitSwapA(); swapADone=true; swapBDone=false; }
+     ball.vis=true; ball.color=C.ball;
+     if(p<.15){ ball.x=PLAY_X; ball.y=LINE_BY; pB0.flash=1; }
+     else {
+       pB0.flash=0;
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_BY, LINE_AY, ease((p-.15)/.85));
+       swapB(clamp((p-.15)/.85,0,1));
+     }
+   }},
+
+  // A2 falla — ambos equipos hacen intercambio · A2 también se quita
+  {dur:75, txt:'¡A2 falla! ❌ — punto B ⭐ · A→B:1 · A2 se quita · entra A3',
+   fn(p){
+     if(!swapBDone){ commitSwapB(); swapBDone=true; }
+     ball.color=p>.25?C.fail:C.ball;
+     ball.vis=true;
+     ball.x=lerp(PLAY_X, PLAY_X+14, ease(p));
+     ball.y=lerp(LINE_AY, LINE_AY+16, ease(p));
+     pA0.flash=p>.25&&p<.85?2:0;
+     if(p>.5) ball.vis=false;
+     if(p>.27&&p<.33){ sparks(PLAY_X,LINE_AY,C.fail,10,2); addScore('b'); }
+     // Ambos equipos se cambian
+     const t=clamp((p-.35)/.65,0,1);
+     swapB(t);
+     swapA(t);
+   }},
+
+  {dur:50, txt:'A3 entra · B1 entra · marcador A:0 · B:1',
+   fn(p){
+     ball.vis=false; pA0.flash=0;
+     if(!swapBDone){ commitSwapB(); swapBDone=true; }
+     if(!swapADone){ commitSwapA(); swapADone=true; }
+   }},
+
+  // ══ PUNTO 2: Monitor→B · 3 intercambios limpios → B3 falla → swap ambos
+  {dur:30, txt:'— PUNTO 2 — A2 sigue · monitor lanza al equipo B de enfrente',
+   fn(p){ ball.vis=false; swapADone=false; }},
+
+  // Monitor lanza a B (enfrente) → B golpea → swap B · bola a A2
+  {dur:85, txt:'Monitor lanza a B1 — B1 golpea y SE QUITA · B2 entra · bola va a A2',
+   fn(p){
+     ball.vis=true; ball.color=C.ball;
+     if(p<.38){
+       ball.x=lerp(MON_X, PLAY_X, ease(p/.38));
+       ball.y=lerp(MON_Y, LINE_BY, ease(p/.38));
+     } else {
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_BY, LINE_AY, ease((p-.38)/.62));
+       swapB(clamp((p-.38)/.62,0,1));
+     }
+     if(p>.36&&p<.42) pB0.flash=1; else pB0.flash=0;
+   }},
+
+  // A2 golpea → swap A · bola a B2
+  {dur:85, txt:'A2 golpea y SE QUITA ✅ · A3 entra · bola vuela a B2',
+   fn(p){
+     if(!swapBDone){ commitSwapB(); swapBDone=true; swapADone=false; }
+     ball.vis=true; ball.color=C.ball;
+     if(p<.15){ ball.x=PLAY_X; ball.y=LINE_AY; pA0.flash=1; }
+     else {
+       pA0.flash=0;
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_AY, LINE_BY, ease((p-.15)/.85));
+       swapA(clamp((p-.15)/.85,0,1));
+     }
+   }},
+
+  // B2 golpea → swap B · bola a A3
+  {dur:85, txt:'B2 golpea y SE QUITA · B3 entra · bola vuela a A3',
+   fn(p){
+     if(!swapADone){ commitSwapA(); swapADone=true; swapBDone=false; }
+     ball.vis=true; ball.color=C.ball;
+     if(p<.15){ ball.x=PLAY_X; ball.y=LINE_BY; pB0.flash=1; }
+     else {
+       pB0.flash=0;
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_BY, LINE_AY, ease((p-.15)/.85));
+       swapB(clamp((p-.15)/.85,0,1));
+     }
+   }},
+
+  // A3 golpea → swap A · bola a B3 · B3 falla → swap B
+  {dur:85, txt:'A3 golpea y SE QUITA · bola va a B3 — B3 falla ❌ · punto A ⭐',
+   fn(p){
+     if(!swapBDone){ commitSwapB(); swapBDone=true; swapADone=false; }
+     ball.vis=true; ball.color=C.ball;
+     if(p<.15){ ball.x=PLAY_X; ball.y=LINE_AY; pA0.flash=1; }
+     else {
+       pA0.flash=0;
+       ball.color=p>.6?C.fail:C.ball;
+       ball.x=PLAY_X;
+       ball.y=lerp(LINE_AY, LINE_BY, ease((p-.15)/.85));
+       swapA(clamp((p-.15)/.85,0,1));
+       pB0.flash=p>.6&&p<.95?2:0;
+       if(p>.62&&p<.68){
+         sparks(PLAY_X,LINE_BY,C.fail,10,2);
+         starburst(PLAY_X,LINE_AY,10);
+         addScore('a');
+       }
+       if(p>.72) ball.vis=false;
+       // B3 falla — también se quita, el punto terminó
+       swapB(clamp((p-.6)/.4,0,1));
+     }
+   }},
+
+  {dur:65, txt:'Ambos equipos se cambian — A:1 · B:1 · turno sigue: A1→A2→A3→A1... 🔄 ¡a 21! 🏆',
+   fn(p){
+     ball.vis=false; pA0.flash=0; pB0.flash=0;
+     if(!swapADone){ commitSwapA(); swapADone=true; }
+     if(!swapBDone){ commitSwapB(); swapBDone=true; }
+   }},
+];
+
+const TOTAL=SEQ.reduce((s,st)=>s+st.dur,0);
+let playing=false,frame=0,spd=1,rafId=null;
+const speeds=[1,2,3]; let spdIdx=0;
+
+function currentStep(){
+  let acc=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(frame<acc+SEQ[i].dur)return{step:SEQ[i],p:(frame-acc)/SEQ[i].dur};
+    acc+=SEQ[i].dur;
+  }
+  return null;
+}
+
+function tick(){
+  if(!playing)return;
+  for(let s=0;s<spd;s++){
+    const cur=currentStep();
+    if(!cur){playing=false;document.getElementById('btnPlay').textContent='↺ REPLAY';draw();return;}
+    if(cur.p===0||frame===0) scoredThisStep=false;
+    cur.step.fn(cur.p);
+    document.getElementById('txt').textContent=cur.step.txt;
+    document.getElementById('prog').style.width=(frame/TOTAL*100)+'%';
+    tickP(); frame++;
+  }
+  draw();
+  rafId=requestAnimationFrame(tick);
+}
+
+function draw(){
+  cx.clearRect(0,0,W,H);
+
+  // Pista
+  cx.fillStyle=C.court; cx.fillRect(PX,PY,CW,CH);
+  cx.fillStyle='rgba(0,0,0,0.35)'; cx.fillRect(MX,PY,CW/2,CH);
+
+  // Líneas
+  cx.strokeStyle=C.line; cx.lineWidth=1.5;
+  cx.strokeRect(PX,PY,CW,CH);
+  [[MX,PY,MX,PY+CH],[PX,MY-SD,PX+CW,MY-SD],[PX,MY+SD,PX+CW,MY+SD]].forEach(([x1,y1,x2,y2])=>{
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  });
+
+  // Red
+  cx.fillStyle=C.net; cx.fillRect(PX,MY-2,CW,4);
+
+  // Etiquetas
+  cx.font='10px VT323,monospace'; cx.textAlign='center';
+  cx.fillStyle='rgba(168,85,247,0.5)'; cx.fillText('EQUIPO B',PLAY_X,MY-SD+13);
+  cx.fillStyle='rgba(249,202,36,0.5)'; cx.fillText('EQUIPO A',PLAY_X,MY+SD-5);
+  cx.fillStyle='rgba(255,255,255,0.15)'; cx.fillText('monitor',MON_X,MY);
+
+  // Líneas de cola punteadas
+  cx.strokeStyle='rgba(255,255,255,0.1)'; cx.lineWidth=1; cx.setLineDash([3,4]);
+  cx.beginPath(); cx.moveTo(PX,COLA_AY-12); cx.lineTo(MX,COLA_AY-12); cx.stroke();
+  cx.beginPath(); cx.moveTo(PX,COLA_BY+12); cx.lineTo(MX,COLA_BY+12); cx.stroke();
+  cx.setLineDash([]);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.15)';
+  cx.fillText('cola',PLAY_X,COLA_AY+12);
+  cx.fillText('cola',PLAY_X,COLA_BY-4);
+
+  // Monitor + cesto
+  cx.fillStyle='#7a3c10';
+  cx.beginPath(); cx.roundRect(MON_X-16,MON_Y-24,32,17,3); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=1; cx.stroke();
+  cx.font='11px Arial'; cx.fillStyle='rgba(255,255,255,0.85)'; cx.textAlign='center';
+  cx.fillText('🎾',MON_X,MON_Y-11);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.3)';
+  cx.fillText('MON',MON_X,MON_Y+5);
+
+  // Jugadores — cola primero, activos encima
+  [pA1,pA2,pB1,pB2].forEach(p=>{ if(p) drawP(p,false); });
+  [pA0,pB0].forEach(p=>{ if(p) drawP(p,true); });
+
+  // Bola
+  if(ball.vis) drawBall(ball.x,ball.y,ball.color,ball.r);
+
+  // Partículas
+  parts.forEach(p=>{
+    cx.save(); cx.globalAlpha=p.life; cx.fillStyle=p.col;
+    if(p.star){
+      cx.shadowColor=p.col; cx.shadowBlur=6; cx.beginPath();
+      for(let i=0;i<5;i++){
+        const a=(i*4*Math.PI/5)-Math.PI/2,ra=(i*4*Math.PI/5+2*Math.PI/5)-Math.PI/2;
+        i===0?cx.moveTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r)
+             :cx.lineTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r);
+        cx.lineTo(p.x+Math.cos(ra)*p.r*.4,p.y+Math.sin(ra)*p.r*.4);
+      }
+      cx.closePath(); cx.fill();
+    } else { cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fill(); }
+    cx.restore();
+  });
+}
+
+function drawP(p, isActive){
+  const r=isActive?12:8;
+  const blocked=p.flash===2;
+  const hit=p.flash===1;
+  const col=blocked?'#444':hit?'#fff':p.color;
+  cx.save();
+  cx.globalAlpha=p.alpha!==undefined?p.alpha:1;
+  cx.shadowColor=blocked?C.fail:hit?'#fff':col;
+  cx.shadowBlur=blocked?16:hit?20:isActive?10:3;
+  cx.fillStyle=col;
+  cx.beginPath(); cx.arc(p.x,p.y,r,0,Math.PI*2); cx.fill();
+  cx.strokeStyle=blocked?C.fail:isActive?'rgba(255,255,255,0.35)':'rgba(0,0,0,0.3)';
+  cx.lineWidth=blocked?2.5:isActive?2:1; cx.stroke();
+  cx.shadowBlur=0;
+  cx.font=`bold ${isActive?8:7}px Arial`;
+  cx.fillStyle=blocked?'#666':'rgba(0,0,0,0.85)';
+  cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(p.label,p.x,p.y);
+  cx.textBaseline='alphabetic';
+  if(blocked){ cx.font='12px Arial'; cx.fillText('❌',p.x,p.y-r-4); }
+  cx.restore();
+}
+
+function drawBall(x,y,col,r){
+  cx.save();
+  cx.shadowColor=col; cx.shadowBlur=12; cx.fillStyle=col;
+  cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
+  cx.restore();
+}
+
+draw();
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(frame>=TOTAL) resetAll();
+  playing=!playing;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSA':'▶ PLAY';
+  if(playing) tick(); else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('btnSpd').addEventListener('click',()=>{
+  spdIdx=(spdIdx+1)%speeds.length; spd=speeds[spdIdx];
+  document.getElementById('btnSpd').textContent=spd+'×';
+});
+
+function resetAll(){
+  playing=false; cancelAnimationFrame(rafId); frame=0;
+  initState();
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+  document.getElementById('txt').textContent='Pulsa PLAY para ver la animación';
+  document.getElementById('prog').style.width='0%';
+  draw();
+}
+</script>
+</body>
+</html>

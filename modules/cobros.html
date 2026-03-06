@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cobros – Escuela de Pádel</title>
+  <link rel="stylesheet" href="../css/styles.css"/>
+  <link rel="stylesheet" href="../css/nav.css"/>
+  <style>
+    :root { --morado-l: #f3eeff; }
+    .mes-nav { display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px; }
+    .mes-btn { background:var(--fondo);border:2px solid var(--gris-5);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center; }
+    .mes-label { font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:1.1rem;color:var(--negro); }
+    .resumen-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px; }
+    .resumen-card { border-radius:var(--radio-sm);padding:10px 8px;text-align:center; }
+    .rc-cobrado  { background:var(--verde-suave); }
+    .rc-pendiente { background:var(--rojo-light); }
+    .rc-total    { background:var(--azul-suave); }
+    .rc-valor    { font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:1.3rem; }
+    .rc-label    { font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px; }
+    .rc-cobrado  .rc-valor { color:var(--verde-dark); }
+    .rc-pendiente .rc-valor { color:var(--rojo); }
+    .rc-total    .rc-valor { color:var(--azul); }
+    .grupo-header { cursor:pointer;user-select:none; }
+    /* Tipo cobro */
+    .tipo-btn { flex:1;padding:10px 4px;border:2px solid var(--gris-5);border-radius:var(--radio-sm);background:var(--blanco);font-family:inherit;font-size:.82rem;font-weight:700;cursor:pointer;text-align:center;transition:all var(--trans); }
+    .tipo-btn.active { background:var(--negro);color:#fff;border-color:var(--negro); }
+  </style>
+</head>
+<body>
+  <header class="app-header-nuevo">
+    <img src="../icons/logo.jpg" alt="Logo" class="header-logo-img">
+    <div class="header-text-block">
+      <div class="header-titulo">Escuela de Pádel</div>
+      <div class="header-subtitulo">— cobros</div>
+    </div>
+  </header>
+  <div class="header-grad-line"></div>
+  <nav class="app-nav-nuevo">
+    <div class="nav-grid-top">
+      <a href="../index.html"   class="nav-btn-nuevo"><img src="../icons/nav/inicio.png"     alt="Inicio"><span>Inicio</span></a>
+      <a href="alumnos.html"    class="nav-btn-nuevo"><img src="../icons/nav/alumnos.png"    alt="Alumnos"><span>Alumnos</span></a>
+      <a href="grupos.html"     class="nav-btn-nuevo"><img src="../icons/nav/grupos.png"     alt="Grupos"><span>Grupos</span></a>
+      <a href="ejercicios.html" class="nav-btn-nuevo"><img src="../icons/nav/ejercicios.png" alt="Ejercicios"><span>Ejercicios</span></a>
+    </div>
+    <div class="nav-grid-bot">
+      <a href="clases.html"       class="nav-btn-nuevo"><img src="../icons/nav/clases.png"       alt="Clases"><span>Clases</span></a>
+      <a href="torneos.html"      class="nav-btn-nuevo"><img src="../icons/nav/torneos.png"      alt="Torneos"><span>Torneos</span></a>
+      <a href="estadisticas.html" class="nav-btn-nuevo"><img src="../icons/nav/estadisticas.png" alt="Stats"><span>Stats</span></a>
+      <a href="cobros.html"       class="nav-btn-nuevo nav-active"><img src="../icons/nav/cobros.png"       alt="Cobros"><span>Cobros</span></a>
+    </div>
+    <div class="nav-sep-line"></div>
+  </nav>
+
+  <main class="page-wrapper">
+    <div class="section-header">
+      <h2 class="section-title"><img src="../icons/nav/cobros.png" alt="Cobros" style="width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px;">Cobros</h2>
+    </div>
+    <!-- Navegación mes -->
+    <div class="mes-nav">
+      <button class="mes-btn" onclick="mesAnterior()">‹</button>
+      <span class="mes-label" id="mesLabel"></span>
+      <button class="mes-btn" onclick="mesSiguiente()">›</button>
+    </div>
+
+    <!-- Resumen -->
+    <div class="resumen-grid">
+      <div class="resumen-card rc-cobrado">
+        <div class="rc-valor" id="cobrado">0€</div>
+        <div class="rc-label" style="color:var(--verde-dark)">Cobrado</div>
+      </div>
+      <div class="resumen-card rc-pendiente">
+        <div class="rc-valor" id="pendiente">0€</div>
+        <div class="rc-label" style="color:var(--rojo)">Pendiente</div>
+      </div>
+      <div class="resumen-card rc-total">
+        <div class="rc-valor" id="totalMes">0€</div>
+        <div class="rc-label" style="color:var(--azul)">Total mes</div>
+      </div>
+    </div>
+
+    <!-- Búsqueda -->
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+      <div class="search-bar" style="margin:0">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="filtroAlumno" placeholder="Buscar alumno…" oninput="renderCobros()"/>
+      </div>
+      <div class="search-bar" style="margin:0">
+        <span class="search-icon">👥</span>
+        <input type="text" id="filtroGrupo"  placeholder="Buscar grupo…"  oninput="renderCobros()"/>
+      </div>
+    </div>
+
+    <div id="listaGrupos"></div>
+  </main>
+
+  <!-- Modal cobro -->
+  <div class="modal-overlay" id="cobModalOverlay" onclick="cerrarCobModalOverlay(event)">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title" id="cobModalTitle">Registrar Pago</h3>
+      <div style="font-size:.82rem;color:var(--gris-3);margin-bottom:12px;" id="cobNombreAlumno"></div>
+
+      <!-- Tipo -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+        <button class="tipo-btn active" data-tipo="mensual"   onclick="selectTipoCobro('mensual')">📅 Mensual</button>
+        <button class="tipo-btn"        data-tipo="bono"      onclick="selectTipoCobro('bono')">🎟 Bono</button>
+        <button class="tipo-btn"        data-tipo="libre"     onclick="selectTipoCobro('libre')">€ Libre</button>
+        <button class="tipo-btn"        data-tipo="matricula" onclick="selectTipoCobro('matricula')">📋 Matrícula</button>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Importe (€)</label>
+          <input type="number" id="cobImporte" min="0" step="0.5"/>
+        </div>
+        <div class="form-group">
+          <label>Fecha *</label>
+          <input type="date" id="cobFecha"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Forma de pago</label>
+        <select id="cobFormaPago">
+          <option>Efectivo</option><option>Transferencia</option>
+          <option>Bizum</option><option>Tarjeta</option><option>Otro</option>
+        </select>
+      </div>
+
+      <!-- Campo bono (oculto por defecto) -->
+      <div id="campoBono" style="display:none">
+        <div class="form-row">
+          <div class="form-group"><label>Clases del bono</label><input type="number" id="cobBonoTotal" min="1"/></div>
+          <div class="form-group"><label>Ya usadas</label><input type="number" id="cobBonoUsadas" min="0"/></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Notas</label>
+        <textarea id="cobNotas" rows="2" placeholder="Opcional…"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-secondary" onclick="cerrarCobModal()">Cancelar</button>
+        <button class="btn btn-primary"   onclick="guardarCobro()" style="background:var(--negro);">✓ Guardar pago</button>
+      </div>
+      <button id="btnEliminarCobro" class="btn btn-danger-ghost" onclick="eliminarCobroDesdeModal()"
+        style="width:100%;margin-top:8px;display:none;">🗑 Eliminar este pago</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="../data/store.js"></script>
+  <script src="cobros.js"></script>
+</body>
+</html>

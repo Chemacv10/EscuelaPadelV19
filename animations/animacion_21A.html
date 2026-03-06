@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21 A — Animación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#08080f; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; font-family:'VT323',monospace; color:#ddd; }
+  h1 { font-family:'Press Start 2P',monospace; font-size:14px; color:#ffd700; text-align:center; margin-bottom:4px; text-shadow:0 0 18px rgba(255,215,0,0.5); }
+  .sub { font-size:18px; color:#666; margin-bottom:14px; text-align:center; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { display:block; border:2px solid #222; }
+  .panel { width:230px; display:flex; flex-direction:column; gap:10px; }
+  .scoreboard { background:#0d0d1a; border:2px solid #ffd700; padding:10px; text-align:center; box-shadow:0 0 12px rgba(255,215,0,0.15); }
+  .score-row { display:flex; justify-content:space-around; align-items:center; }
+  .score-team { flex:1; }
+  .score-name { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; display:block; margin-bottom:4px; }
+  .score-val { font-family:'Press Start 2P',monospace; font-size:26px; color:#fff; display:block; }
+  .score-sep { font-family:'Press Start 2P',monospace; font-size:16px; color:#444; }
+  .rot-box { background:#0d0d1a; border:2px solid #f39c12; padding:8px 10px; text-align:center; }
+  .rot-label { font-family:'Press Start 2P',monospace; font-size:7px; color:#f39c12; display:block; margin-bottom:6px; }
+  .rot-dots { display:flex; justify-content:center; gap:6px; }
+  .rot-dot { width:14px; height:14px; border-radius:50%; background:#1a1a2a; border:2px solid #333; transition:all 0.3s; }
+  .rot-dot.on { background:#f39c12; border-color:#f39c12; box-shadow:0 0 8px #f39c12; }
+  .action-box { background:#0d0d1a; border:2px solid #4af; padding:10px; font-size:17px; color:#4af; min-height:80px; line-height:1.5; }
+  .action-box .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; opacity:0.6; display:block; margin-bottom:4px; }
+  .rules { background:#0d0d1a; border:2px solid #333; padding:10px; font-size:15px; color:#888; line-height:1.65; }
+  .rules .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#555; display:block; margin-bottom:6px; }
+  .rules strong { color:#ffd700; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { font-family:'Press Start 2P',monospace; font-size:8px; padding:7px 12px; border:2px solid; background:transparent; cursor:pointer; transition:all 0.1s; }
+  .btn-play  { border-color:#ffd700; color:#ffd700; } .btn-play:hover  { background:#ffd700; color:#000; }
+  .btn-reset { border-color:#666; color:#666; }       .btn-reset:hover { background:#666; color:#000; }
+  .btn-spd   { border-color:#4af; color:#4af; }       .btn-spd:hover   { background:#4af; color:#000; }
+  .progress-bar { height:4px; background:#1a1a2a; border:1px solid #333; margin-top:2px; }
+  .progress-fill { height:100%; background:#ffd700; width:0%; }
+</style>
+</head>
+<body>
+
+<h1>21 A</h1>
+<p class="sub">6 jugadores · triángulos · volea/bote · a 21 puntos</p>
+
+<div class="wrap">
+  <div>
+    <canvas id="c" width="240" height="500"></canvas>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    <div class="controls" style="margin-top:10px;">
+      <button class="btn btn-play" id="btnPlay">▶ PLAY</button>
+      <button class="btn btn-spd"  id="btnSpd">1×</button>
+      <button class="btn btn-reset" id="btnReset">↺</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scoreboard">
+      <div class="score-row">
+        <div class="score-team"><span class="score-name">EQ. A 🟡</span><span class="score-val" id="scoreA">0</span></div>
+        <span class="score-sep">—</span>
+        <div class="score-team"><span class="score-name">EQ. B 🟣</span><span class="score-val" id="scoreB">0</span></div>
+      </div>
+    </div>
+
+    <div class="rot-box">
+      <span class="rot-label">// PUNTOS DEL BLOQUE</span>
+      <div class="rot-dots">
+        <div class="rot-dot" id="rd0"></div>
+        <div class="rot-dot" id="rd1"></div>
+        <div class="rot-dot" id="rd2"></div>
+      </div>
+    </div>
+
+    <div class="action-box">
+      <span class="lbl">// ACCIÓN</span>
+      <span id="txt">Pulsa PLAY para ver la animación</span>
+    </div>
+
+    <div class="rules">
+      <span class="lbl">// REGLAS</span>
+      <p>🔺 <strong>Triángulo</strong>: 1 en red + 2 en fondo</p>
+      <p>🏐 <strong>Red</strong> → solo VOLEA (sin bote)</p>
+      <p>⬇ <strong>Fondo</strong> → solo tras BOTE (nunca volea)</p>
+      <p>🎾 Monitor lanza a los <strong>fondos del equipo B</strong></p>
+      <p>↔ La bola siempre va de un <strong>equipo al otro</strong></p>
+      <p>❌ Incumplir norma = <strong>punto perdido</strong></p>
+      <p>🔄 Cada <strong>3 puntos</strong> rotan ambos triángulos</p>
+      <p>🏆 Primero en llegar a <strong>21 puntos</strong> gana</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('c'), cx=cv.getContext('2d');
+const W=240,H=500,PX=14,PY=10;
+const CW=W-PX*2, CH=460;
+const MX=PX+CW/2, MY=PY+CH/2;
+const SD=CH*0.35, SQT=MY-SD, SQB=MY+SD;
+
+// Posiciones fijas de triángulos
+// Equipo A abajo, Equipo B arriba
+const AY_NET  = MY+18;   // red equipo A
+const BY_NET  = MY-18;   // red equipo B
+const AY_F    = PY+CH-40; // fondo equipo A
+const BY_F    = PY+40;    // fondo equipo B
+const FL_X    = PX+CW*0.25; // fondo izquierda
+const FR_X    = PX+CW*0.75; // fondo derecha
+const NET_X   = MX;         // jugador de red centrado
+
+// Monitor y cesto en fondo centro de equipo A
+const MON_X=MX, MON_Y=PY+CH-12;
+
+const C={
+  court:'#1a5c38', line:'#fff', net:'#bbb',
+  A:'#f9ca24', B:'#a855f7',
+  ball:'#fff9c4', drop:'#ff9f43', volley:'#4af',
+  fail:'#ff4757', win:'#ffd700',
+};
+
+let parts=[];
+function sparks(x,y,col,n=8,sp=2){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*.5,s=sp+Math.random()*sp;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col,life:1,r:2+Math.random()*3,star:false});
+  }
+}
+function starburst(x,y,n=12){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i,s=2+Math.random()*3.5;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,col:'#ffd700',life:1,r:3+Math.random()*4,star:true});
+  }
+}
+function tickP(){parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.07;p.life-=.016;return p.life>0;});}
+
+function updateRotUI(n){ for(let i=0;i<3;i++) document.getElementById('rd'+i).className='rot-dot'+(i<n?' on':''); }
+
+// Jugadores — posiciones iniciales fijas
+let PA, PB, ball, scores, pts;
+
+function mkP(label,color,x,y,isNet){ return {label,color,x,y,isNet,flash:0}; }
+
+function initState(){
+  // Equipo A: A1=red centro, A2=fondo izq, A3=fondo der
+  PA={
+    net: mkP('A1',C.A, NET_X, AY_NET, true),
+    fl:  mkP('A2',C.A, FL_X,  AY_F,   false),
+    fr:  mkP('A3',C.A, FR_X,  AY_F,   false),
+  };
+  // Equipo B: B1=red centro, B2=fondo izq, B3=fondo der
+  PB={
+    net: mkP('B1',C.B, NET_X, BY_NET, true),
+    fl:  mkP('B2',C.B, FL_X,  BY_F,   false),
+    fr:  mkP('B3',C.B, FR_X,  BY_F,   false),
+  };
+  ball={x:MON_X,y:MON_Y,vis:false,color:C.ball,r:5,bouncing:false};
+  scores={a:0,b:0}; pts=0; parts=[];
+  document.getElementById('scoreA').textContent=0;
+  document.getElementById('scoreB').textContent=0;
+  updateRotUI(0);
+}
+initState();
+
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t));
+const ease=t=>t<.5?2*t*t:-1+(4-2*t)*t;
+
+function addScore(team){
+  scores[team]++; pts++;
+  document.getElementById('score'+team.toUpperCase()).textContent=scores[team];
+  updateRotUI(pts);
+}
+
+// ── SECUENCIA ──
+// Lógica:
+// Monitor (fondo centro A) lanza al fondo de B (B2 o B3)
+// B de fondo bota y golpea → cruza la red → A responde (A1 volea o A2/A3 tras bote)
+// Nunca compañero a compañero
+//
+// PUNTO 1: monitor → B2 (bota) → A1 volea → B3 bota → A1 volea ganadora · A gana
+// PUNTO 2: monitor → B3 (bota) → A2 bota → B1 volea → A1 volea ganadora · A gana
+// PUNTO 3: monitor → B2 (bota) → A2 intenta volear SIN BOTAR → fallo norma · B gana
+// ROTACIÓN ambos triángulos
+// PUNTO 4: monitor → B2 (nuevo fondo) → A (nuevo red) volea ganadora · A gana
+
+const SEQ=[
+
+  // Presentación
+  {dur:65, txt:'Triángulo por equipo: 1 en red (🏐 volea) + 2 en fondo (⬇ bote)',
+   fn(p){ ball.vis=false; }},
+
+  // ── PUNTO 1 ──
+  // Monitor → B2 · B2 bota y golpea → A1 volea → B3 bota y golpea → A1 volea ganadora
+  {dur:52, txt:'Punto 1 — monitor lanza al fondo de B · B2 deja botar 🎾',
+   fn(p){
+     ball.vis=true; ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(MON_X, FL_X, ease(p));
+     ball.y=lerp(MON_Y, BY_F, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:46, txt:'✅ B2 bota y golpea hacia el campo A — A1 en la red intercepta',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     // B2 golpea cruzando la red → llega a zona A1 (red)
+     ball.x=lerp(FL_X, NET_X, ease(p));
+     ball.y=lerp(BY_F, AY_NET, ease(p));
+   }},
+  {dur:42, txt:'✅ A1 volea desde la red — devuelve a fondo B',
+   fn(p){
+     ball.color=C.volley;
+     // A1 volea → B3 en el fondo
+     ball.x=lerp(NET_X, FR_X, ease(p));
+     ball.y=lerp(AY_NET, BY_F, ease(p));
+   }},
+  {dur:46, txt:'✅ B3 deja botar y golpea de vuelta — A1 en la red lista',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(FR_X, NET_X, ease(p));
+     ball.y=lerp(BY_F, AY_NET, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:44, txt:'¡A1 volea ganadora — B3 no llega! Punto A ⭐',
+   fn(p){
+     ball.color=p>.55?C.fail:C.volley;
+     ball.x=lerp(NET_X, FR_X, ease(p));
+     ball.y=lerp(AY_NET, BY_F+10, ease(p));
+     PB.fr.flash=p>.55&&p<.9?2:0;
+     if(p>.7) ball.vis=false;
+     if(p>.57&&p<.63){ sparks(FR_X,BY_F+8,C.fail,8,2); addScore('a'); }
+   }},
+
+  // ── PUNTO 2 ──
+  // Monitor → B3 · B3 bota → A2 bota → B1 volea → A1 volea ganadora
+  {dur:52, txt:'Punto 2 — monitor lanza al fondo B · B3 deja botar 🎾',
+   fn(p){
+     PB.fr.flash=0;
+     ball.vis=true; ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(MON_X, FR_X, ease(p));
+     ball.y=lerp(MON_Y, BY_F, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:46, txt:'✅ B3 bota y golpea — llega al fondo A · A2 espera el bote',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(FR_X, FL_X, ease(p));
+     ball.y=lerp(BY_F, AY_F, ease(p));
+   }},
+  {dur:44, txt:'✅ A2 deja botar y golpea hacia la red B — B1 espera de volea',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(FL_X, NET_X, ease(p));
+     ball.y=lerp(AY_F, BY_NET, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:42, txt:'✅ B1 volea — devuelve al fondo A · A1 en la red se adelanta',
+   fn(p){
+     ball.color=C.volley;
+     ball.x=lerp(NET_X, FR_X, ease(p));
+     ball.y=lerp(BY_NET, AY_NET, ease(p));
+   }},
+  {dur:44, txt:'¡A1 intercepta de volea — punto A! ⭐',
+   fn(p){
+     ball.color=p>.55?C.fail:C.volley;
+     ball.x=lerp(FR_X, NET_X+10, ease(p));
+     ball.y=lerp(AY_NET, BY_F+8, ease(p));
+     PB.net.flash=p>.55&&p<.9?2:0;
+     if(p>.7) ball.vis=false;
+     if(p>.57&&p<.63){ sparks(NET_X,BY_F+5,C.fail,8,2); addScore('a'); }
+   }},
+
+  // ── PUNTO 3 — A2 intenta volear sin botar → FALLO ──
+  {dur:52, txt:'Punto 3 — monitor lanza a B2 · B2 bota y golpea al fondo A 🎾',
+   fn(p){
+     PB.net.flash=0;
+     ball.vis=true; ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(MON_X, FL_X, ease(p));
+     ball.y=lerp(MON_Y, BY_F, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:46, txt:'B2 golpea — la bola llega al fondo A donde está A2',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(FL_X, FL_X, p);
+     ball.y=lerp(BY_F, AY_F, ease(p));
+   }},
+  {dur:52, txt:'⚠️ A2 intenta volear sin dejar botar... ¡NORMA INCUMPLIDA! ❌',
+   fn(p){
+     ball.color=p>.38?C.fail:C.ball;
+     ball.x=lerp(FL_X, FL_X-18, ease(p));
+     ball.y=lerp(AY_F, AY_F-22, ease(p));
+     if(p>.52) ball.vis=false;
+     PA.fl.flash=p>.32&&p<.9?2:0;
+     if(p>.36&&p<.42){ sparks(FL_X,AY_F,C.fail,12,2.5); addScore('b'); }
+   }},
+
+  // ── ROTACIÓN AMBOS TRIÁNGULOS ──
+  {dur:90, txt:'🔄 3 puntos — ¡rotan los DOS triángulos! A:2 B:1',
+   fn(p){
+     ball.vis=false; PA.fl.flash=0;
+     // A: net→fr, fl→net, fr→fl
+     PA.net.x=lerp(NET_X, FR_X,  ease(p)); PA.net.y=lerp(AY_NET,AY_F,  ease(p)); PA.net.isNet=p<.5;
+     PA.fl.x =lerp(FL_X,  NET_X, ease(p)); PA.fl.y =lerp(AY_F,  AY_NET,ease(p)); PA.fl.isNet=p>.5;
+     PA.fr.x =lerp(FR_X,  FL_X,  ease(p)); PA.fr.y =AY_F;
+     // B: net→fr, fl→net, fr→fl
+     PB.net.x=lerp(NET_X, FR_X,  ease(p)); PB.net.y=lerp(BY_NET,BY_F,  ease(p)); PB.net.isNet=p<.5;
+     PB.fl.x =lerp(FL_X,  NET_X, ease(p)); PB.fl.y =lerp(BY_F,  BY_NET,ease(p)); PB.fl.isNet=p>.5;
+     PB.fr.x =lerp(FR_X,  FL_X,  ease(p)); PB.fr.y =BY_F;
+
+     if(p>.97){
+       PA.net.x=FR_X;  PA.net.y=AY_F;   PA.net.isNet=false;
+       PA.fl.x =NET_X; PA.fl.y =AY_NET; PA.fl.isNet=true;
+       PA.fr.x =FL_X;  PA.fr.y =AY_F;   PA.fr.isNet=false;
+       PB.net.x=FR_X;  PB.net.y=BY_F;   PB.net.isNet=false;
+       PB.fl.x =NET_X; PB.fl.y =BY_NET; PB.fl.isNet=true;
+       PB.fr.x =FL_X;  PB.fr.y =BY_F;   PB.fr.isNet=false;
+       pts=0; updateRotUI(0);
+     }
+   }},
+
+  // ── PUNTO 4 — triángulos rotados, A2 ahora en red ──
+  {dur:52, txt:'Nuevas posiciones — A2 ahora en red · monitor lanza a B 🎾',
+   fn(p){
+     ball.vis=true; ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(MON_X, FR_X, ease(p));
+     ball.y=lerp(MON_Y, BY_F, ease(p));
+     if(p>.44&&p<.56){ ball.bouncing=true; ball.color=C.drop; }
+   }},
+  {dur:46, txt:'B2 (nuevo fondo) bota y golpea — A2 en la red espera la volea',
+   fn(p){
+     ball.color=C.ball; ball.bouncing=false;
+     ball.x=lerp(FR_X, NET_X, ease(p));
+     ball.y=lerp(BY_F, AY_NET, ease(p));
+   }},
+  {dur:44, txt:'¡A2 volea desde la red — punto A! A:3 B:1 ⭐🏆',
+   fn(p){
+     ball.color=p>.55?C.fail:C.volley;
+     ball.x=lerp(NET_X, FL_X, ease(p));
+     ball.y=lerp(AY_NET, BY_F+8, ease(p));
+     PB.fl.flash=p>.55&&p<.9?2:0;
+     if(p>.7) ball.vis=false;
+     if(p>.57&&p<.63){
+       sparks(FL_X,BY_F+5,C.fail,8,2);
+       starburst(NET_X,AY_NET,12);
+       addScore('a');
+     }
+   }},
+
+  {dur:60, txt:'Total A:3 · B:1 — ¡a seguir hasta 21! 🏆',
+   fn(p){ ball.vis=false; PB.fl.flash=0; }},
+];
+
+const TOTAL=SEQ.reduce((s,st)=>s+st.dur,0);
+let playing=false,frame=0,spd=1,rafId=null;
+const speeds=[1,2,3]; let spdIdx=0;
+
+function currentStep(){
+  let acc=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(frame<acc+SEQ[i].dur)return{step:SEQ[i],p:(frame-acc)/SEQ[i].dur};
+    acc+=SEQ[i].dur;
+  }
+  return null;
+}
+
+function tick(){
+  if(!playing)return;
+  for(let s=0;s<spd;s++){
+    const cur=currentStep();
+    if(!cur){playing=false;document.getElementById('btnPlay').textContent='↺ REPLAY';draw();return;}
+    cur.step.fn(cur.p);
+    document.getElementById('txt').textContent=cur.step.txt;
+    document.getElementById('prog').style.width=(frame/TOTAL*100)+'%';
+    tickP(); frame++;
+  }
+  draw();
+  rafId=requestAnimationFrame(tick);
+}
+
+function draw(){
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle=C.court; cx.fillRect(PX,PY,CW,CH);
+  cx.fillStyle='rgba(249,202,36,0.06)'; cx.fillRect(PX,MY,CW,PY+CH-MY);
+  cx.fillStyle='rgba(168,85,247,0.06)'; cx.fillRect(PX,PY,CW,MY-PY);
+
+  cx.strokeStyle=C.line; cx.lineWidth=1.5;
+  cx.strokeRect(PX,PY,CW,CH);
+  [[MX,PY,MX,PY+CH],[PX,MY-SD,PX+CW,MY-SD],[PX,MY+SD,PX+CW,MY+SD]].forEach(([x1,y1,x2,y2])=>{
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  });
+  cx.fillStyle=C.net; cx.fillRect(PX,MY-2,CW,4);
+
+  cx.font='11px VT323,monospace'; cx.textAlign='center';
+  cx.fillStyle='rgba(168,85,247,0.6)'; cx.fillText('EQUIPO B',MX,PY+14);
+  cx.fillStyle='rgba(249,202,36,0.6)'; cx.fillText('EQUIPO A',MX,PY+CH-6);
+
+  // Cesto + monitor fondo centro A
+  cx.fillStyle='#7a3c10';
+  cx.beginPath(); cx.roundRect(MON_X-16,MON_Y-24,32,17,3); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.2)'; cx.lineWidth=1; cx.stroke();
+  cx.font='11px Arial'; cx.fillStyle='rgba(255,255,255,0.85)'; cx.textAlign='center';
+  cx.fillText('🎾',MON_X,MON_Y-11);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.3)';
+  cx.fillText('MONITOR',MON_X,MON_Y+4);
+
+  // Triángulos punteados
+  drawTri(PA); drawTri(PB);
+
+  // Jugadores
+  [PA.net,PA.fl,PA.fr,PB.net,PB.fl,PB.fr].forEach(drawPlayer);
+
+  // Bola
+  if(ball.vis){
+    drawBall(ball.x,ball.y,ball.color,ball.r);
+    if(ball.bouncing){
+      cx.font='13px Arial'; cx.textAlign='center';
+      cx.fillText('💧',ball.x,ball.y+16);
+    }
+  }
+
+  // Partículas
+  parts.forEach(p=>{
+    cx.save(); cx.globalAlpha=p.life; cx.fillStyle=p.col;
+    if(p.star){
+      cx.shadowColor=p.col; cx.shadowBlur=6; cx.beginPath();
+      for(let i=0;i<5;i++){
+        const a=(i*4*Math.PI/5)-Math.PI/2,ra=(i*4*Math.PI/5+2*Math.PI/5)-Math.PI/2;
+        i===0?cx.moveTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r)
+             :cx.lineTo(p.x+Math.cos(a)*p.r,p.y+Math.sin(a)*p.r);
+        cx.lineTo(p.x+Math.cos(ra)*p.r*.4,p.y+Math.sin(ra)*p.r*.4);
+      }
+      cx.closePath(); cx.fill();
+    } else { cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fill(); }
+    cx.restore();
+  });
+}
+
+function drawTri(team){
+  const ps=[team.net,team.fl,team.fr];
+  cx.save();
+  cx.strokeStyle='rgba(255,255,255,0.1)'; cx.lineWidth=1; cx.setLineDash([4,4]);
+  cx.beginPath();
+  cx.moveTo(ps[0].x,ps[0].y); cx.lineTo(ps[1].x,ps[1].y);
+  cx.lineTo(ps[2].x,ps[2].y); cx.closePath(); cx.stroke();
+  cx.setLineDash([]); cx.restore();
+}
+
+function drawPlayer(p){
+  const r=11;
+  const col=p.flash===1?'#ffd700':p.flash===2?C.fail:p.color;
+  cx.save();
+  cx.shadowColor=col; cx.shadowBlur=p.flash>0?20:8; cx.fillStyle=col;
+  cx.beginPath(); cx.arc(p.x,p.y,r,0,Math.PI*2); cx.fill();
+  cx.strokeStyle='rgba(0,0,0,0.4)'; cx.lineWidth=1.5; cx.stroke();
+  cx.shadowBlur=0;
+  cx.font='10px Arial'; cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(p.isNet?'🏐':'⬇',p.x,p.y);
+  cx.textBaseline='alphabetic';
+  cx.font='11px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.75)'; cx.textAlign='center';
+  cx.fillText(p.label,p.x,p.y+r+11);
+  cx.restore();
+}
+
+function drawBall(x,y,col,r){
+  cx.save();
+  cx.shadowColor=col; cx.shadowBlur=12; cx.fillStyle=col;
+  cx.beginPath(); cx.arc(x,y,r,0,Math.PI*2); cx.fill();
+  cx.restore();
+}
+
+draw();
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(frame>=TOTAL) resetAll();
+  playing=!playing;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSA':'▶ PLAY';
+  if(playing) tick(); else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('btnSpd').addEventListener('click',()=>{
+  spdIdx=(spdIdx+1)%speeds.length; spd=speeds[spdIdx];
+  document.getElementById('btnSpd').textContent=spd+'×';
+});
+
+function resetAll(){
+  playing=false; cancelAnimationFrame(rafId); frame=0;
+  initState();
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+  document.getElementById('txt').textContent='Pulsa PLAY para ver la animación';
+  document.getElementById('prog').style.width='0%';
+  draw();
+}
+</script>
+</body>
+</html>

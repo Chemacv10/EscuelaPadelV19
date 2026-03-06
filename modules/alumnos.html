@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alumnos – Chema Pádel</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="../css/nav.css" />
+</head>
+<body>
+
+  <!-- ══ Nuevo Header ══ -->
+  <header class="app-header-nuevo">
+    <img src="../icons/logo.jpg" alt="Logo" class="header-logo-img">
+    <div class="header-text-block">
+      <div class="header-titulo">Escuela de Pádel</div>
+      <div class="header-subtitulo" id="headerSubtitulo">— alumnos</div>
+    </div>
+    <div class="header-badge-nuevo" id="headerBadge" style="display:none"></div>
+  </header>
+  <div class="header-grad-line"></div>
+
+  <!-- ══ Nuevo Menú PNG ══ -->
+  <nav class="app-nav-nuevo">
+    <div class="nav-grid-top">
+      <a href="../index.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/inicio.png" alt="Inicio">
+        <span>Inicio</span>
+      </a>
+      <a href="alumnos.html" class="nav-btn-nuevo nav-active">
+        <img src="../icons/nav/alumnos.png" alt="Alumnos">
+        <span>Alumnos</span>
+      </a>
+      <a href="grupos.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/grupos.png" alt="Grupos">
+        <span>Grupos</span>
+      </a>
+      <a href="ejercicios.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/ejercicios.png" alt="Ejercicios">
+        <span>Ejercicios</span>
+      </a>
+    </div>
+    <div class="nav-grid-bot">
+      <a href="clases.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/clases.png" alt="Clases">
+        <span>Clases</span>
+      </a>
+      <a href="torneos.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/torneos.png" alt="Torneos">
+        <span>Torneos</span>
+      </a>
+      <a href="estadisticas.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/estadisticas.png" alt="Stats">
+        <span>Stats</span>
+      </a>
+      <a href="cobros.html" class="nav-btn-nuevo">
+        <img src="../icons/nav/cobros.png" alt="Cobros">
+        <span>Cobros</span>
+      </a>
+    </div>
+    <div class="nav-sep-line"></div>
+  </nav>
+
+  <!-- ── Contenido ── -->
+  <main class="page-wrapper">
+
+    <div class="section-header">
+      <h2 class="section-title"><img src="../icons/nav/alumnos.png" alt="Alumnos" style="width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px;">Alumnos</h2>
+      <span class="section-count" id="sectionCount">0 alumnos</span>
+    </div>
+
+    <!-- Buscador -->
+    <div class="search-bar">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar por nombre o grupo…" oninput="renderLista()" />
+    </div>
+
+    <!-- Lista -->
+    <div class="items-list" id="listaAlumnos"></div>
+
+  </main>
+
+  <!-- ── FAB: añadir alumno ── -->
+  <button class="fab" onclick="abrirModal()" title="Añadir alumno">＋</button>
+  <!-- bottom-nav sustituido por menú superior de iconos PNG -->
+
+  <!-- ── Modal: Añadir / Editar alumno ── -->
+  <div class="modal-overlay" id="modalOverlay" onclick="cerrarModalOverlay(event)">
+    <div class="modal-sheet" id="modalSheet">
+      <div class="modal-handle"></div>
+      <h3 class="modal-title" id="modalTitle">Nuevo Alumno</h3>
+
+      <div class="form-group">
+        <label>Nombre completo *</label>
+        <input type="text" id="fNombre" placeholder="Ej: María García" autocomplete="off" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nivel *</label>
+          <select id="fNivel">
+            <option value="Principiante">Principiante</option>
+            <option value="Intermedio">Intermedio</option>
+            <option value="Avanzado">Avanzado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Grupo</label>
+          <select id="fGrupo">
+            <option value="">Sin grupo</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Teléfono</label>
+          <input type="tel" id="fTelefono" placeholder="Ej: 600 123 456" />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="fEmail" placeholder="email@ejemplo.com" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Fecha de nacimiento</label>
+          <input type="date" id="fFechaNac" />
+        </div>
+        <div class="form-group">
+          <label>Avatar</label>
+          <select id="fAvatar">
+            <option value="">Iniciales (auto)</option>
+            <option value="🎾">🎾 Raqueta</option>
+            <option value="⭐">⭐ Estrella</option>
+            <option value="🔥">🔥 Fuego</option>
+            <option value="💪">💪 Fuerza</option>
+            <option value="🏆">🏆 Trofeo</option>
+            <option value="🦁">🦁 León</option>
+            <option value="🐯">🐯 Tigre</option>
+            <option value="🦊">🦊 Zorro</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-secondary" onclick="cerrarModal()">Cancelar</button>
+        <button class="btn btn-primary" id="btnGuardar" onclick="guardarAlumno()">Guardar alumno</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script src="../data/store.js"></script>
+  <script src="alumnos.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎾 Chema Pádel</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f1923" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chema Pádel" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.ico" />
+  <style>
+    /* ── Bloques del Inicio ── */
+    .inicio-block { margin-bottom: 6px; }
+
+    .block-card {
+      background: var(--blanco);
+      border-radius: var(--radio);
+      box-shadow: var(--sombra-sm);
+      overflow: hidden;
+    }
+
+    .item-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--gris-5);
+    }
+    .item-row:last-child { border-bottom: none; }
+
+    .item-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .ic-torneo    { background: #fff3e0; }
+    .ic-clase     { background: var(--azul-suave); }
+    .ic-ejercicio { background: var(--verde-suave); }
+    .ic-jugador   { background: #f3eeff; }
+
+    .item-body { flex: 1; min-width: 0; }
+    .item-name {
+      font-weight: 600; font-size: 0.87rem; color: var(--negro);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .item-sub { font-size: 0.73rem; color: var(--gris-3); margin-top: 2px; }
+
+    .item-badge {
+      font-size: 0.68rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 20px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge-programada { background: var(--azul-suave);  color: var(--azul); }
+    .badge-realizada  { background: var(--verde-suave); color: var(--verde-dark); }
+    .badge-anulada    { background: var(--rojo-light);  color: var(--rojo); }
+    .badge-festivo    { background: var(--amarillo-l);  color: var(--amarillo); }
+    .badge-finalizado { background: var(--verde-suave); color: var(--verde-dark); }
+    .badge-en-curso   { background: var(--amarillo-l);  color: var(--amarillo); }
+
+    /* Top jugadores */
+    .jugador-pos {
+      width: 24px; height: 24px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 800; flex-shrink: 0;
+    }
+    .pos-1 { background: #fff3cd; color: #b8860b; }
+    .pos-2 { background: #f0f0f0; color: #666; }
+    .pos-3 { background: #fde8d8; color: #c1440e; }
+    .pos-n { background: var(--gris-5); color: var(--gris-3); }
+
+    .pct-bar-wrap {
+      height: 4px; background: var(--gris-5);
+      border-radius: 4px; margin-top: 4px; overflow: hidden;
+    }
+    .pct-bar {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--azul), var(--verde));
+    }
+
+    .empty-inicio {
+      padding: 20px; text-align: center;
+      font-size: 0.82rem; color: var(--gris-3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══ Header ══ -->
+  <header class="app-header-nuevo">
+    <img src="icons/logo.jpg" alt="Logo" class="header-logo-img">
+    <div class="header-text-block">
+      <div class="header-titulo">Escuela de Pádel</div>
+      <div class="header-subtitulo" id="headerSubtitulo">Panel de gestión</div>
+    </div>
+    <div class="header-actions-nuevo">
+      <button class="btn-icon" title="Exportar datos" onclick="exportarDatos()" id="btnExportar">💾</button>
+      <label class="btn-icon" title="Importar datos" style="cursor:pointer;">
+        📂
+        <input type="file" accept=".json" style="display:none" onchange="onImportar(event)" />
+      </label>
+    </div>
+  </header>
+  <div class="header-grad-line"></div>
+
+  <!-- ══ Menú PNG ══ -->
+  <nav class="app-nav-nuevo">
+    <div class="nav-grid-top">
+      <a href="index.html"            class="nav-btn-nuevo nav-active"><img src="icons/nav/inicio.png"      alt="Inicio"><span>Inicio</span></a>
+      <a href="modules/alumnos.html"  class="nav-btn-nuevo"><img src="icons/nav/alumnos.png"     alt="Alumnos"><span>Alumnos</span></a>
+      <a href="modules/grupos.html"   class="nav-btn-nuevo"><img src="icons/nav/grupos.png"      alt="Grupos"><span>Grupos</span></a>
+      <a href="modules/ejercicios.html" class="nav-btn-nuevo"><img src="icons/nav/ejercicios.png" alt="Ejercicios"><span>Ejercicios</span></a>
+    </div>
+    <div class="nav-grid-bot">
+      <a href="modules/clases.html"      class="nav-btn-nuevo"><img src="icons/nav/clases.png"      alt="Clases"><span>Clases</span></a>
+      <a href="modules/torneos.html"     class="nav-btn-nuevo"><img src="icons/nav/torneos.png"     alt="Torneos"><span>Torneos</span></a>
+      <a href="modules/estadisticas.html" class="nav-btn-nuevo"><img src="icons/nav/estadisticas.png" alt="Stats"><span>Stats</span></a>
+      <a href="modules/cobros.html"      class="nav-btn-nuevo"><img src="icons/nav/cobros.png"      alt="Cobros"><span>Cobros</span></a>
+    </div>
+    <div class="nav-sep-line"></div>
+  </nav>
+
+  <!-- ── Contenido ── -->
+  <main class="page-wrapper">
+
+    <div class="section-header" style="margin-top:4px;">
+      <h2 class="section-title"><img src="icons/nav/inicio.png" alt="Inicio" style="width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px;">Inicio</h2>
+    </div>
+
+    <!-- ── Últimos torneos ── -->
+    <div class="inicio-block">
+      <div class="section-header">
+        <span class="section-title" style="font-size:.95rem;"><img src="icons/nav/torneos.png" alt="Torneos" style="width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:4px;">Últimos torneos</span>
+        <a href="modules/torneos.html" class="section-count" style="color:var(--azul);font-weight:600;">Ver todos →</a>
+      </div>
+      <div class="block-card" id="bloqueTorneos">
+        <div class="empty-inicio" id="emptyTorneos" style="display:none">Sin torneos aún</div>
+      </div>
+    </div>
+
+    <!-- ── Clases ── -->
+    <div class="inicio-block">
+      <div class="section-header">
+        <span class="section-title" style="font-size:.95rem;"><img src="icons/nav/clases.png" alt="Clases" style="width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:4px;">Clases</span>
+        <a href="modules/clases.html" class="section-count" style="color:var(--azul);font-weight:600;">Ver todas →</a>
+      </div>
+      <div class="block-card" id="bloqueClases">
+        <div class="empty-inicio" id="emptyClases" style="display:none">Sin clases aún</div>
+      </div>
+    </div>
+
+    <!-- ── Ejercicios más usados ── -->
+    <div class="inicio-block">
+      <div class="section-header">
+        <span class="section-title" style="font-size:.95rem;"><img src="icons/nav/ejercicios.png" alt="Ejercicios" style="width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:4px;">Ejercicios más usados</span>
+        <a href="modules/ejercicios.html" class="section-count" style="color:var(--azul);font-weight:600;">Ver todos →</a>
+      </div>
+      <div class="block-card" id="bloqueEjercicios">
+        <div class="empty-inicio" id="emptyEjercicios" style="display:none">Sin uso registrado aún</div>
+      </div>
+    </div>
+
+    <!-- ── Top jugadores ── -->
+    <div class="inicio-block">
+      <div class="section-header">
+        <span class="section-title" style="font-size:.95rem;"><img src="icons/nav/estadisticas.png" alt="Stats" style="width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:4px;">Top jugadores</span>
+        <a href="modules/estadisticas.html" class="section-count" style="color:var(--azul);font-weight:600;">Ver ranking →</a>
+      </div>
+      <div class="block-card" id="bloqueJugadores">
+        <div class="empty-inicio" id="emptyJugadores" style="display:none">Sin datos de torneos aún</div>
+      </div>
+    </div>
+
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="data/store.js"></script>
+  <script>
+
+    // ── Render Inicio ──────────────────────────────────────────
+    function renderInicio() {
+      const db = loadDB();
+      renderTorneos(db);
+      renderClases(db);
+      renderEjercicios(db);
+      renderJugadores(db);
+    }
+
+    // ── Últimos 5 torneos ──────────────────────────────────────
+    function renderTorneos(db) {
+      const torneos = [...(db.torneos || [])]
+        .sort((a, b) => (b.fecha || b.creadoEn || '').localeCompare(a.fecha || a.creadoEn || ''))
+        .slice(0, 5);
+      const el = document.getElementById('bloqueTorneos');
+      if (!el) return;
+      if (torneos.length === 0) {
+        el.innerHTML = '<div class="empty-inicio">Sin torneos aún</div>'; return;
+      }
+      el.innerHTML = torneos.map(t => {
+        const fechaStr = t.fecha
+          ? new Date(t.fecha + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+          : '—';
+        const nJugadores = (t.participantes || t.jugadores || []).length;
+        const estado = t.estado || 'Finalizado';
+        const badgeClass = estado.toLowerCase() === 'en curso' ? 'badge-en-curso' : 'badge-finalizado';
+        const TOR_PNG = {
+          'Round Robin': 'icons/nav/tor_robin.png',
+          'Americano':   'icons/nav/tor_americano.png',
+          'Mexicano':    'icons/nav/tor_mexicano.png',
+          'Escalera':    'icons/nav/tor_escalera.png',
+        };
+        const torPng = TOR_PNG[t.tipo];
+        const icoHtml = torPng
+          ? `<img src="${torPng}" alt="${escHtml(t.tipo)}" style="width:26px;height:26px;object-fit:contain;">`
+          : '🏆';
+        return `<div class="item-row">
+          <div class="item-icon ic-torneo">${icoHtml}</div>
+          <div class="item-body">
+            <div class="item-name">${escHtml(t.nombre)}</div>
+            <div class="item-sub">${fechaStr}${nJugadores ? ' · ' + nJugadores + ' jugadores' : ''}</div>
+          </div>
+          <span class="item-badge ${badgeClass}">${escHtml(estado)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Clases: primero programadas, luego últimas realizadas ──
+    function renderClases(db) {
+      const clases = db.clases || [];
+      const hoy = new Date().toISOString().slice(0, 10);
+
+      const programadas = clases
+        .filter(c => c.estado === 'Programada')
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+      const realizadas = clases
+        .filter(c => c.estado !== 'Programada')
+        .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+      const combinadas = [...programadas, ...realizadas].slice(0, 5);
+
+      const el = document.getElementById('bloqueClases');
+      if (combinadas.length === 0) {
+        el.innerHTML = '<div class="empty-inicio">Sin clases aún</div>'; return;
+      }
+      el.innerHTML = combinadas.map(c => {
+        const grupo = getGrupoPorId(db, c.grupoId);
+        const fechaStr = new Date(c.fecha + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+        const estado = c.estado || 'Realizada';
+        const badgeClass = `badge-${estado.toLowerCase()}`;
+        return `<div class="item-row">
+          <div class="item-icon ic-clase">📅</div>
+          <div class="item-body">
+            <div class="item-name">${grupo ? escHtml(grupo.nombre) : 'Grupo eliminado'}</div>
+            <div class="item-sub">${fechaStr}${c.hora ? ' · ' + c.hora : ''}</div>
+          </div>
+          <span class="item-badge ${badgeClass}">${escHtml(estado)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Top 5 ejercicios por último uso ────────────────────────
+    function renderEjercicios(db) {
+      const ejercicios = [...(db.ejercicios || [])]
+        .filter(e => e.ultimoUso && !e.noUsar)
+        .sort((a, b) => new Date(b.ultimoUso) - new Date(a.ultimoUso))
+        .slice(0, 5);
+
+      const el = document.getElementById('bloqueEjercicios');
+      if (ejercicios.length === 0) {
+        el.innerHTML = '<div class="empty-inicio">Sin uso registrado aún</div>'; return;
+      }
+      el.innerHTML = ejercicios.map(e => {
+        const diasAgo = Math.floor((Date.now() - new Date(e.ultimoUso)) / 86400000);
+        const cuandoStr = diasAgo === 0 ? 'hoy' : diasAgo === 1 ? 'ayer' : `hace ${diasAgo} días`;
+        const CAT_PNG = {
+          'Calentamiento': 'icons/nav/cat_calentamiento.png',
+          'Carritos':      'icons/nav/cat_carritos.png',
+          'Situaciones':   'icons/nav/cat_situaciones.png',
+          'Partiditos':    'icons/nav/cat_partiditos.png',
+        };
+        const catPng = CAT_PNG[e.categoria];
+        const icoHtml = catPng
+          ? `<img src="${catPng}" alt="${escHtml(e.categoria)}" style="width:26px;height:26px;object-fit:contain;">`
+          : '⚡';
+        return `<div class="item-row">
+          <div class="item-icon ic-ejercicio">${icoHtml}</div>
+          <div class="item-body">
+            <div class="item-name">${escHtml(e.nombre)}</div>
+            <div class="item-sub">${escHtml(e.categoria)} · usado ${cuandoStr}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Top 5 jugadores por % victorias (mín 3 partidos) ──────
+    function renderJugadores(db) {
+      const statsMap = {};
+
+      (db.torneos || []).forEach(t => {
+        // Calcular stats on-the-fly desde jornadas (igual que torneos.js)
+        const partStats = {};
+        (t.participantes || []).forEach(p => {
+          partStats[p.id] = { nombre: p.nombre, pg: 0, pp: 0 };
+        });
+
+        (t.jornadas || []).forEach(jornada => {
+          (jornada.partidos || []).forEach(partido => {
+            if (!partido.finalizado) return;
+            const sA = partido.scoreA || 0;
+            const sB = partido.scoreB || 0;
+            const ganA = sA > sB;
+
+            (partido.equipoA || []).forEach(id => {
+              if (!partStats[id]) return;
+              if (ganA) partStats[id].pg++; else partStats[id].pp++;
+            });
+            (partido.equipoB || []).forEach(id => {
+              if (!partStats[id]) return;
+              if (!ganA) partStats[id].pg++; else partStats[id].pp++;
+            });
+          });
+        });
+
+        // Acumular en statsMap global por nombre
+        Object.values(partStats).forEach(s => {
+          if (!s.nombre) return;
+          if (!statsMap[s.nombre]) statsMap[s.nombre] = { pg: 0, pp: 0 };
+          statsMap[s.nombre].pg += s.pg;
+          statsMap[s.nombre].pp += s.pp;
+        });
+      });
+
+      const ranking = Object.entries(statsMap)
+        .map(([nombre, s]) => ({ nombre, pg: s.pg, pp: s.pp, total: s.pg + s.pp }))
+        .filter(p => p.total >= 3)
+        .sort((a, b) => (b.pg / b.total) - (a.pg / a.total))
+        .slice(0, 5);
+
+      const el = document.getElementById('bloqueJugadores');
+      if (ranking.length === 0) {
+        el.innerHTML = '<div class="empty-inicio">Sin datos de torneos aún<br><span style="font-size:.72rem;">Mínimo 3 partidos jugados</span></div>'; return;
+      }
+
+      const posClases = ['pos-1','pos-2','pos-3','pos-n','pos-n'];
+      el.innerHTML = ranking.map((p, i) => {
+        const pct = ((p.pg / p.total) * 100).toFixed(1);
+        return `<div class="item-row">
+          <div class="jugador-pos ${posClases[i]}">${i + 1}</div>
+          <div class="item-icon ic-jugador" style="margin-left:0;">👤</div>
+          <div class="item-body">
+            <div class="item-name">${escHtml(p.nombre)}</div>
+            <div class="pct-bar-wrap"><div class="pct-bar" style="width:${pct}%"></div></div>
+            <div class="item-sub" style="margin-top:3px;">${pct}% victorias · ${p.pg}G/${p.pp}D · ${p.total} partidos</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Importar datos ─────────────────────────────────────────
+    function onImportar(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        if (importarDatos(ev.target.result)) {
+          showToast('✅ Datos importados correctamente', 'toast-success');
+          renderInicio();
+        } else {
+          showToast('❌ Error al importar el archivo', 'toast-error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ── Toast ──────────────────────────────────────────────────
+    const toastEl = document.getElementById('toast');
+    let toastT;
+    function showToast(msg, tipo = 'toast-success') {
+      clearTimeout(toastT);
+      toastEl.textContent = msg;
+      toastEl.className = `show ${tipo}`;
+      toastT = setTimeout(() => { toastEl.className = ''; }, 2800);
+    }
+
+    renderInicio();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3 Fallos — Animación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#08080f; min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+    padding:16px; font-family:'VT323',monospace; color:#ddd;
+  }
+  h1 {
+    font-family:'Press Start 2P',monospace; font-size:15px; color:#ffd700;
+    text-align:center; margin-bottom:4px; text-shadow:0 0 18px rgba(255,215,0,0.5);
+  }
+  .sub { font-size:18px; color:#666; margin-bottom:14px; }
+  .wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  canvas { display:block; border:2px solid #222; }
+  .panel { width:230px; display:flex; flex-direction:column; gap:10px; }
+  .scoreboards { display:flex; gap:8px; }
+  .scoreboard {
+    flex:1; background:#0d0d1a; border:2px solid #ffd700;
+    padding:8px 6px; text-align:center; box-shadow:0 0 12px rgba(255,215,0,0.15);
+  }
+  .scoreboard .name { font-family:'Press Start 2P',monospace; font-size:7px; color:#ffd700; display:block; margin-bottom:6px; }
+  .fallos-row { display:flex; justify-content:center; gap:5px; }
+  .dot { font-size:20px; transition:color 0.3s; }
+  .dot.on  { color:#ff3333; text-shadow:0 0 8px #ff3333; }
+  .dot.off { color:#2a2a2a; }
+  .action-box { background:#0d0d1a; border:2px solid #4af; padding:10px; font-size:17px; color:#4af; min-height:70px; line-height:1.5; }
+  .action-box .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#4af; opacity:0.6; display:block; margin-bottom:4px; }
+  .rules { background:#0d0d1a; border:2px solid #333; padding:10px; font-size:16px; color:#888; line-height:1.6; }
+  .rules .lbl { font-family:'Press Start 2P',monospace; font-size:7px; color:#555; display:block; margin-bottom:6px; }
+  .rules strong { color:#ffd700; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn { font-family:'Press Start 2P',monospace; font-size:8px; padding:7px 12px; border:2px solid; background:transparent; cursor:pointer; transition:all 0.1s; }
+  .btn-play  { border-color:#ffd700; color:#ffd700; }
+  .btn-play:hover  { background:#ffd700; color:#000; }
+  .btn-reset { border-color:#666; color:#666; }
+  .btn-reset:hover { background:#666; color:#000; }
+  .btn-spd   { border-color:#4af; color:#4af; }
+  .btn-spd:hover   { background:#4af; color:#000; }
+  .progress-bar { height:4px; background:#1a1a2a; border:1px solid #333; margin-top:2px; }
+  .progress-fill { height:100%; background:#ffd700; width:0%; }
+</style>
+</head>
+<body>
+
+<h1>3 FALLOS</h1>
+<p class="sub">Calentamiento · 5-8 jugadores · 10-15 min</p>
+
+<div class="wrap">
+  <div>
+    <canvas id="c" width="210" height="510"></canvas>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    <div class="controls" style="margin-top:10px;">
+      <button class="btn btn-play"  id="btnPlay">▶ PLAY</button>
+      <button class="btn btn-spd"   id="btnSpd">1×</button>
+      <button class="btn btn-reset" id="btnReset">↺</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scoreboards">
+      <div class="scoreboard">
+        <span class="name">REY A</span>
+        <div class="fallos-row" id="fA">
+          <span class="dot off">●</span><span class="dot off">●</span><span class="dot off">●</span>
+        </div>
+      </div>
+      <div class="scoreboard">
+        <span class="name">REY B</span>
+        <div class="fallos-row" id="fB">
+          <span class="dot off">●</span><span class="dot off">●</span><span class="dot off">●</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-box">
+      <span class="lbl">// ACCIÓN</span>
+      <span id="txt">Pulsa PLAY para ver la animación</span>
+    </div>
+
+    <div class="rules">
+      <span class="lbl">// REGLAS</span>
+      <p>🟡 <strong>Reyes A y B</strong> defienden su rectángulo</p>
+      <p>🟢 <strong>Aspirantes</strong> esperan a cada lado del cesto</p>
+      <p>↕ La bola siempre va en <strong>paralelo</strong></p>
+      <p>❌ Rey pierde punto → <strong>1 fallo</strong></p>
+      <p>🔄 Al terminar, rota al <strong>lado contrario</strong> sin esperar al otro</p>
+      <p>👑 Al <strong>3er fallo</strong> el aspirante se corona Rey</p>
+      <p>📦 Alumnos recogen bolas del <strong>cesto</strong> solos</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const W=210, H=510;
+
+const PX=12, PY=10;
+const CW=W-PX*2, CH=420;
+const MX=PX+CW/2;
+const MY=PY+CH/2;
+const SD=CH*0.35;
+const SQT=MY-SD;   // línea saque reyes
+const SQB=MY+SD;   // línea saque aspirantes
+
+const LX=PX+CW/4;
+const RX=PX+CW*3/4;
+
+// Aspirantes juegan cerca del fondo (línea de saque)
+const KY   = MY-SD*0.45;   // reyes
+const AY   = SQB-14;       // aspirantes jugando — cerca de la línea de saque
+const CESTOX=MX, CESTOY=PY+CH+30;
+const WAIT_L=CESTOX-30, WAIT_R=CESTOX+30;
+const WAIT_Y=CESTOY;
+
+const CLR={
+  court:'#1e6bb8', line:'#fff', net:'#bbb',
+  king:'#ffd700', asp:'#90ee90',
+  ballL:'#fff9c4', ballR:'#ffd0d0',
+  cesto:'#7a3c10',
+  zK:'rgba(255,215,0,0.12)', zA:'rgba(100,220,100,0.09)',
+  shadow:'rgba(0,0,0,0.35)'
+};
+
+let players, ballL, ballR, fallos;
+
+function initState(){
+  players={
+    rA:{ x:LX, y:KY,     label:'REY A', color:CLR.king, waiting:false },
+    rB:{ x:RX, y:KY,     label:'REY B', color:CLR.king, waiting:false },
+    a1:{ x:LX, y:AY,     label:'ASP 1', color:CLR.asp,  waiting:false },
+    a2:{ x:RX, y:AY,     label:'ASP 2', color:CLR.asp,  waiting:false },
+    a3:{ x:WAIT_L, y:WAIT_Y, label:'ASP 3', color:CLR.asp, waiting:true },
+    a4:{ x:WAIT_R, y:WAIT_Y, label:'ASP 4', color:CLR.asp, waiting:true },
+  };
+  ballL={x:LX, y:AY, vis:false};
+  ballR={x:RX, y:AY, vis:false};
+  fallos={rA:0, rB:0};
+}
+initState();
+
+const lerp=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t));
+const ease=t=>t<.5?2*t*t:-1+(4-2*t)*t;
+
+function updateMarcador(){
+  ['A','B'].forEach(k=>{
+    const el=document.getElementById('f'+k);
+    const n=fallos['r'+k];
+    el.querySelectorAll('.dot').forEach((d,i)=>{ d.className='dot '+(i<n?'on':'off'); });
+  });
+}
+
+// ── SECUENCIA ──
+// Clave: rotación inmediata e independiente por lado
+// En cada paso de rotación, cada jugador se mueve en cuanto termina su punto
+// aunque el otro lado aún esté jugando
+
+const SEQ=[
+
+  // Presentación: ambos arrancan
+  { dur:36, txt:'¡Arrancan dos puntos a la vez! ASP 1 vs Rey A · ASP 2 vs Rey B',
+    fn(p){
+      ballL.vis=true; ballR.vis=true;
+      ballL.x=LX; ballL.y=lerp(AY,KY,ease(p));
+      ballR.x=RX; ballR.y=lerp(AY,KY,ease(p));
+    }
+  },
+
+  // Punto 1: Izq 5 golpes (Rey A gana), Der 3 golpes (ASP2 gana → 1er fallo Rey B)
+  // Der termina antes → ASP2 rota INMEDIATAMENTE mientras izq sigue jugando
+  { dur:26, txt:'Reyes devuelven...', fn(p){
+    ballL.x=LX; ballL.y=lerp(KY,AY,ease(p)); ballL.vis=true;
+    ballR.x=RX; ballR.y=lerp(KY,AY,ease(p)); ballR.vis=true;
+  }},
+  { dur:26, txt:'2º intercambio...', fn(p){
+    ballL.x=LX; ballL.y=lerp(AY,KY,ease(p)); ballL.vis=true;
+    ballR.x=RX; ballR.y=lerp(AY,KY,ease(p)); ballR.vis=true;
+  }},
+  // Der: 3er golpe → Rey B falla. ASP2 sale INMEDIATAMENTE hacia espera izq
+  // Izq sigue jugando (golpes 4 y 5)
+  { dur:30, txt:'❌ Rey B falla en 3er golpe — ASP 2 rota ya sin esperar al otro lado',
+    fn(p){
+      // Der termina
+      ballR.x=RX; ballR.y=lerp(KY,KY-18,ease(p)); ballR.vis=true;
+      if(p>0.55){ ballR.vis=false; fallos.rB=Math.max(fallos.rB,1); updateMarcador(); }
+      // ASP2 empieza a moverse hacia espera IZQ inmediatamente
+      if(p>0.5){
+        const q=(p-0.5)/0.5;
+        players.a2.x=lerp(RX, WAIT_L, ease(q));
+        players.a2.y=lerp(AY, WAIT_Y, ease(q));
+        players.a2.waiting=q>0.7;
+      }
+      // Izq sigue — 4º golpe
+      ballL.x=LX; ballL.y=lerp(KY,AY,ease(p)); ballL.vis=true;
+    }
+  },
+  // ASP4 (espera der) entra derecha INMEDIATAMENTE mientras izq hace el 5º golpe
+  { dur:30, txt:'ASP 4 entra por la derecha sin esperar — izquierda hace 5º golpe',
+    fn(p){
+      // ASP4 entra der
+      players.a4.x=lerp(WAIT_R,RX,ease(p));
+      players.a4.y=lerp(WAIT_Y,AY,ease(p));
+      players.a4.waiting=p<0.3;
+      // Izq: 5º golpe → Rey A gana
+      ballL.x=LX; ballL.y=lerp(AY,KY,ease(p)); ballL.vis=true;
+      if(p>0.7) ballL.vis=false;
+      ballR.vis=false;
+    }
+  },
+  // ASP1 rota a espera DER (izq ya terminó), ASP3 entra izq
+  { dur:35, txt:'ASP 1 rota a espera derecha · ASP 3 entra por la izquierda',
+    fn(p){
+      ballL.vis=false; ballR.vis=false;
+      players.a1.x=lerp(LX,WAIT_R,ease(p));
+      players.a1.y=lerp(AY,WAIT_Y,ease(p));
+      players.a1.waiting=p>0.6;
+      players.a3.x=lerp(WAIT_L,LX,ease(p));
+      players.a3.y=lerp(WAIT_Y,AY,ease(p));
+      players.a3.waiting=p<0.3;
+    }
+  },
+
+  // Punto 2: Izq 3 golpes (Rey A falla → 1er fallo), Der 5 golpes (Rey B falla → 2º fallo)
+  // Ahora izq termina antes → ASP3 rota inmediatamente mientras der sigue
+  { dur:30, txt:'Nuevo punto: ASP 3 vs Rey A · ASP 4 vs Rey B — ritmos distintos',
+    fn(p){
+      ballL.vis=true; ballR.vis=true;
+      ballL.x=LX; ballL.y=lerp(AY,KY,ease(p));
+      ballR.x=RX; ballR.y=lerp(AY,KY,ease(p));
+    }
+  },
+  { dur:26, txt:'Intercambio...', fn(p){
+    ballL.x=LX; ballL.y=lerp(KY,AY,ease(p)); ballL.vis=true;
+    ballR.x=RX; ballR.y=lerp(KY,AY,ease(p)); ballR.vis=true;
+  }},
+  // Izq: 3er golpe → Rey A falla. ASP3 rota INMEDIATAMENTE → espera DER
+  { dur:30, txt:'❌ Rey A falla en 3er golpe — ASP 3 rota inmediatamente a espera derecha',
+    fn(p){
+      ballL.x=LX; ballL.y=lerp(AY,KY,ease(p)); ballL.vis=true;
+      if(p>0.55){ ballL.vis=false; fallos.rA=Math.max(fallos.rA,1); updateMarcador(); }
+      if(p>0.5){
+        const q=(p-0.5)/0.5;
+        players.a3.x=lerp(LX,WAIT_R,ease(q));
+        players.a3.y=lerp(AY,WAIT_Y,ease(q));
+        players.a3.waiting=q>0.7;
+      }
+      // Der sigue: 3er golpe
+      ballR.x=RX; ballR.y=lerp(KY,AY,ease(p)); ballR.vis=true;
+    }
+  },
+  // ASP1 (espera DER, ahora libre) NO puede entrar izq porque ASP3 acaba de llegar ahí
+  // Entra por IZQ el que llega: ASP2 espera IZQ → entra izq mientras der hace 4º golpe
+  { dur:28, txt:'ASP 2 entra por izquierda — derecha hace 4º golpe', fn(p){
+    players.a2.x=lerp(WAIT_L,LX,ease(p));
+    players.a2.y=lerp(WAIT_Y,AY,ease(p));
+    players.a2.waiting=p<0.3;
+    ballR.x=RX; ballR.y=lerp(AY,KY,ease(p)); ballR.vis=true;
+    ballL.vis=false;
+  }},
+  // Der: 5º golpe → Rey B falla → 2º fallo
+  { dur:28, txt:'5º golpe derecha — Rey B falla ❌❌ 2º fallo para Rey B', fn(p){
+    ballR.x=RX; ballR.y=lerp(KY,KY-18,ease(p)); ballR.vis=true;
+    if(p>0.65){ ballR.vis=false; fallos.rB=Math.max(fallos.rB,2); updateMarcador(); }
+    // ASP4 rota INMEDIATAMENTE a espera IZQ
+    if(p>0.5){
+      const q=(p-0.5)/0.5;
+      players.a4.x=lerp(RX,WAIT_L,ease(q));
+      players.a4.y=lerp(AY,WAIT_Y,ease(q));
+      players.a4.waiting=q>0.7;
+    }
+    ballL.vis=false;
+  }},
+  // ASP1 entra derecha
+  { dur:32, txt:'ASP 1 entra por derecha · dos en espera izquierda está bien 🔄',
+    fn(p){
+      ballL.vis=false; ballR.vis=false;
+      players.a1.x=lerp(WAIT_R,RX,ease(p));
+      players.a1.y=lerp(WAIT_Y,AY,ease(p));
+      players.a1.waiting=p<0.3;
+    }
+  },
+
+  // Punto 3: 4 golpes cada lado — Der: ASP1 gana → 3er fallo Rey B → coronación
+  { dur:28, txt:'Punto decisivo: ASP 2 vs Rey A · ASP 1 vs Rey B (¡2 fallos!)',
+    fn(p){
+      ballL.vis=true; ballR.vis=true;
+      ballL.x=LX; ballL.y=lerp(AY,KY,ease(p));
+      ballR.x=RX; ballR.y=lerp(AY,KY,ease(p));
+    }
+  },
+  { dur:24, txt:'Intercambio...', fn(p){
+    ballL.x=LX; ballL.y=lerp(KY,AY,ease(p)); ballL.vis=true;
+    ballR.x=RX; ballR.y=lerp(KY,AY,ease(p)); ballR.vis=true;
+  }},
+  { dur:24, txt:'3er intercambio...', fn(p){
+    ballL.x=LX; ballL.y=lerp(AY,KY,ease(p)); ballL.vis=true;
+    ballR.x=RX; ballR.y=lerp(AY,KY,ease(p)); ballR.vis=true;
+  }},
+  { dur:30, txt:'ASP 1 mete la bola al rincón — Rey B no llega...', fn(p){
+    // Izq termina normal
+    ballL.x=LX; ballL.y=lerp(KY,AY+18,ease(p)); ballL.vis=true;
+    if(p>0.6) ballL.vis=false;
+    // Der: Rey B falla → 3er fallo
+    ballR.x=RX; ballR.y=lerp(KY,KY-22,ease(p)); ballR.vis=true;
+    if(p>0.65){ ballR.vis=false; fallos.rB=3; updateMarcador(); }
+  }},
+
+  { dur:30, txt:'❌❌❌ REY B — 3 FALLOS! ASP 1 es el nuevo Rey 👑',
+    fn(p){ ballL.vis=false; ballR.vis=false; }
+  },
+
+  // Coronación: ASP1 sube, Rey B baja al lado IZQ del cesto
+  { dur:70, txt:'👑 ASP 1 sube — ex-Rey B baja al lado izquierdo del cesto para no coincidir',
+    fn(p){
+      ballL.vis=false; ballR.vis=false;
+      players.a1.y=lerp(AY,KY,ease(p));
+      players.a1.color=p>0.5?CLR.king:CLR.asp;
+      players.a1.label=p>0.5?'REY C':'ASP 1';
+      players.rB.x=lerp(RX,WAIT_L,ease(p));
+      players.rB.y=lerp(KY,WAIT_Y,ease(p));
+      players.rB.color=p>0.5?CLR.asp:CLR.king;
+      players.rB.label=p>0.5?'EX-REY':'REY B';
+      players.rB.waiting=p>0.6;
+      if(p>0.95){ fallos.rB=0; updateMarcador(); }
+    }
+  },
+
+  // Final: aspirante al cesto y vuelve
+  { dur:52, txt:'Los aspirantes se autogestionan — recogen bolas del cesto solos ✓ 📦',
+    fn(p){
+      ballL.vis=false; ballR.vis=false;
+      if(p<0.4){
+        players.a3.x=lerp(WAIT_R,CESTOX,ease(p/0.4));
+        players.a3.y=lerp(WAIT_Y,CESTOY,ease(p/0.4));
+      } else {
+        players.a3.x=lerp(CESTOX,WAIT_R,ease((p-0.4)/0.6));
+        players.a3.y=lerp(CESTOY,WAIT_Y,ease((p-0.4)/0.6));
+      }
+    }
+  },
+];
+
+const TOTAL=SEQ.reduce((s,st)=>s+st.dur,0);
+let playing=false, frame=0, spd=1, rafId=null;
+const speeds=[1,2,3]; let spdIdx=0;
+
+function currentStep(){
+  let acc=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(frame<acc+SEQ[i].dur) return {step:SEQ[i], p:(frame-acc)/SEQ[i].dur};
+    acc+=SEQ[i].dur;
+  }
+  return null;
+}
+
+function tick(){
+  if(!playing) return;
+  for(let s=0;s<spd;s++){
+    const cur=currentStep();
+    if(!cur){ playing=false; document.getElementById('btnPlay').textContent='↺ REPLAY'; draw(); return; }
+    cur.step.fn(cur.p);
+    document.getElementById('txt').textContent=cur.step.txt;
+    document.getElementById('prog').style.width=(frame/TOTAL*100)+'%';
+    frame++;
+  }
+  draw();
+  rafId=requestAnimationFrame(tick);
+}
+
+function draw(){
+  cx.clearRect(0,0,W,H);
+
+  // Pista
+  cx.fillStyle=CLR.court;
+  cx.fillRect(PX,PY,CW,CH);
+
+  // Zonas
+  cx.fillStyle=CLR.zK; cx.fillRect(PX,SQT,CW,MY-SQT);
+  cx.fillStyle=CLR.zA; cx.fillRect(PX,MY,CW,SQB-MY);
+
+  // Líneas
+  cx.strokeStyle=CLR.line; cx.lineWidth=1.5;
+  cx.strokeRect(PX,PY,CW,CH);
+  [[MX,PY,MX,MY],[MX,MY,MX,PY+CH],[PX,SQT,PX+CW,SQT],[PX,SQB,PX+CW,SQB]].forEach(([x1,y1,x2,y2])=>{
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(x2,y2); cx.stroke();
+  });
+
+  // Red
+  cx.fillStyle=CLR.net; cx.fillRect(PX,MY-2,CW,4);
+
+  // Etiquetas zonas
+  cx.font='11px VT323,monospace'; cx.textAlign='center';
+  cx.fillStyle='rgba(255,215,0,0.55)'; cx.fillText('ZONA REYES',MX,SQT-3);
+  cx.fillStyle='rgba(144,238,144,0.55)'; cx.fillText('ASPIRANTES',MX,SQB+12);
+
+  // Zona espera (debajo de pista)
+  cx.fillStyle='rgba(144,238,144,0.05)';
+  cx.fillRect(PX,PY+CH,CW,H-(PY+CH));
+  cx.strokeStyle='rgba(255,255,255,0.12)'; cx.lineWidth=1;
+  cx.beginPath(); cx.moveTo(PX,PY+CH); cx.lineTo(PX+CW,PY+CH); cx.stroke();
+
+  // Cesto
+  cx.fillStyle=CLR.cesto;
+  cx.beginPath(); cx.roundRect(CESTOX-17,CESTOY-9,34,19,4); cx.fill();
+  cx.strokeStyle='rgba(255,255,255,0.25)'; cx.lineWidth=1; cx.stroke();
+  cx.font='13px Arial'; cx.fillStyle='rgba(255,255,255,0.9)'; cx.textAlign='center';
+  cx.fillText('🎾',CESTOX,CESTOY+5);
+  cx.font='8px VT323,monospace'; cx.fillStyle='rgba(255,255,255,0.35)';
+  cx.fillText('CESTO',CESTOX,CESTOY-12);
+
+  // Indicadores espera
+  cx.font='9px VT323,monospace'; cx.fillStyle='rgba(144,238,144,0.35)';
+  cx.textAlign='right'; cx.fillText('◄ espera',CESTOX-18,CESTOY+22);
+  cx.textAlign='left';  cx.fillText('espera ►',CESTOX+18,CESTOY+22);
+  cx.textAlign='center';
+
+  // Jugadores
+  Object.values(players).forEach(p=>drawPlayer(p));
+
+  // Bolas
+  if(ballL.vis) drawBall(ballL.x,ballL.y,CLR.ballL);
+  if(ballR.vis) drawBall(ballR.x,ballR.y,CLR.ballR);
+}
+
+function drawBall(x,y,color){
+  cx.save();
+  cx.shadowColor=color; cx.shadowBlur=10;
+  cx.fillStyle=color;
+  cx.beginPath(); cx.arc(x,y,5,0,Math.PI*2); cx.fill();
+  cx.restore();
+}
+
+function drawPlayer(p){
+  const r=p.waiting?8:11;
+  cx.save();
+  cx.globalAlpha=p.waiting?0.5:1;
+  cx.fillStyle=CLR.shadow;
+  cx.beginPath(); cx.ellipse(p.x,p.y+r+1,r*0.7,2.5,0,0,Math.PI*2); cx.fill();
+  if(!p.waiting){ cx.shadowColor=p.color; cx.shadowBlur=11; }
+  cx.fillStyle=p.color;
+  cx.beginPath(); cx.arc(p.x,p.y,r,0,Math.PI*2); cx.fill();
+  cx.strokeStyle='rgba(0,0,0,0.3)'; cx.lineWidth=1; cx.stroke();
+  cx.shadowBlur=0;
+  cx.fillStyle=p.color===CLR.king?'#1a0800':'#061006';
+  cx.font=`bold ${p.waiting?7:8}px Arial`;
+  cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(p.label.split(' ')[1]||'',p.x,p.y);
+  cx.textBaseline='alphabetic';
+  cx.font=`${p.waiting?10:11}px VT323,monospace`;
+  cx.fillStyle=`rgba(255,255,255,${p.waiting?0.45:0.75})`;
+  cx.textAlign='center';
+  cx.fillText(p.label,p.x,p.y+r+10);
+  cx.restore();
+}
+
+draw();
+
+document.getElementById('btnPlay').addEventListener('click',()=>{
+  if(frame>=TOTAL) resetAll();
+  playing=!playing;
+  document.getElementById('btnPlay').textContent=playing?'⏸ PAUSA':'▶ PLAY';
+  if(playing) tick(); else cancelAnimationFrame(rafId);
+});
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('btnSpd').addEventListener('click',()=>{
+  spdIdx=(spdIdx+1)%speeds.length; spd=speeds[spdIdx];
+  document.getElementById('btnSpd').textContent=spd+'×';
+});
+
+function resetAll(){
+  playing=false; cancelAnimationFrame(rafId); frame=0;
+  initState(); updateMarcador();
+  document.getElementById('btnPlay').textContent='▶ PLAY';
+  document.getElementById('txt').textContent='Pulsa PLAY para ver la animación';
+  document.getElementById('prog').style.width='0%';
+  draw();
+}
+</script>
+</body>
+</html>
